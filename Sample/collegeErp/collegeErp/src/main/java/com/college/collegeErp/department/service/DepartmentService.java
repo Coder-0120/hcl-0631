@@ -1,55 +1,170 @@
+
 package com.college.collegeErp.department.service;
 
+import com.college.collegeErp.department.dto.DepartmentRequest;
+import com.college.collegeErp.department.dto.DepartmentUpdateRequest;
+import com.college.collegeErp.department.dto.DepartmentResponse;
 import com.college.collegeErp.department.entity.Department;
 import com.college.collegeErp.department.repository.DepartmentRepository;
-import org.springframework.stereotype.Service;
 
-import java.util.List;
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
+@Transactional
 public class DepartmentService {
+
     private final DepartmentRepository departmentRepository;
 
-    public DepartmentService(DepartmentRepository departmentRepository) {
-        this.departmentRepository = departmentRepository;
-    }
-    public Department createDepartment(Department department) {
-        return departmentRepository.save(department);
-    }
-    public List<Department> getAllDepartment(){
-        return departmentRepository.findAll();
-    }
-    public Department getDepartmentById(Long id){
-        return departmentRepository.findById(id).orElse(null);
-    }
-    public Department getDepartmentByCode(String code){
-        return departmentRepository.findByDepartmentCode(code);
-    }
-    public Department updateDepartmentById(Long id,Department department){
-        Department existingdepartment=getDepartmentById(id);
-        if (existingdepartment != null) {
-            existingdepartment.setDepartmentName(department.getDepartmentName());
-            existingdepartment.setDepartmentCode(department.getDepartmentCode());
-            existingdepartment.setDescription(department.getDescription());
-            return departmentRepository.save(existingdepartment);
+    // CREATE
+    public DepartmentResponse createDepartment(DepartmentRequest request) {
+
+        String code = normalizeCode(request.departmentCode());
+
+        if (departmentRepository
+                .existsByDepartmentCodeIgnoreCaseAndIsDeletedFalse(code)) {
+            throw new IllegalArgumentException(
+                    "Department code already exists"
+            );
         }
-        return null;
+
+        Department department = Department.builder()
+                .departmentName(request.departmentName().trim())
+                .departmentCode(code)
+                .description(request.description())
+                .isActive(true)
+                .isDeleted(false)
+                .build();
+
+        return mapToResponse(departmentRepository.save(department));
     }
-    public String deleteDepartmentById(Long id){
-        Department existingdepartment=getDepartmentById(id);
-        if (existingdepartment==null){
-            return "User not exist by id";
+
+    // UPDATE
+    public DepartmentResponse updateDepartment(
+            Long departmentId,
+            DepartmentUpdateRequest request) {
+
+        Department department = getActiveDepartment(departmentId);
+
+        String code = normalizeCode(request.departmentCode());
+
+        if (departmentRepository
+                .existsByDepartmentCodeIgnoreCaseAndIsDeletedFalseAndDepartmentIdNot(
+                        code, departmentId)) {
+            throw new IllegalArgumentException(
+                    "Department code already exists"
+            );
         }
-        departmentRepository.delete(existingdepartment);
-        return "User Deleted Successfully";
+
+        department.setDepartmentName(request.departmentName().trim());
+        department.setDepartmentCode(code);
+        department.setDescription(request.description());
+        department.setIsActive(request.isActive());
+
+        Department updatedDepartment =
+                departmentRepository.saveAndFlush(department); // help to synchronize changes
+
+        return mapToResponse(updatedDepartment);
     }
-    public String changeDepartmentStatus(Long id,boolean active){
-        Department existingDepartment=getDepartmentById(id);
-        if (existingDepartment==null){
-            return "Department not exist";
+
+    // GET BY ID
+    @Transactional(readOnly = true)
+    public DepartmentResponse getDepartmentById(Long departmentId) {
+
+        return mapToResponse(getActiveDepartment(departmentId));
+    }
+
+    // GET ALL + SEARCH + FILTER
+    @Transactional(readOnly = true)
+    public Page<DepartmentResponse> getDepartments(
+            String keyword,
+            Boolean active,
+            Pageable pageable) {
+
+        String searchKeyword =
+                (keyword == null || keyword.isBlank())
+                        ? null : keyword.trim();
+
+        return departmentRepository.searchDepartments(
+                searchKeyword,
+                active,
+                pageable
+        ).map(this::mapToResponse);
+    }
+
+    // SOFT DELETE
+    public void deleteDepartment(Long departmentId) {
+
+        Department department = getActiveDepartment(departmentId);
+
+        department.setIsDeleted(true);
+
+        departmentRepository.save(department);
+    }
+
+    // RESTORE DELETED DEPARTMENT
+    public DepartmentResponse restoreDepartment(Long departmentId) {
+
+        Department department = departmentRepository
+                .findById(departmentId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "Department not found"
+                        )
+                );
+
+        if (!Boolean.TRUE.equals(department.getIsDeleted())) {
+            throw new IllegalArgumentException(
+                    "Department is not deleted"
+            );
         }
-        existingDepartment.setActive(active);
-        departmentRepository.save(existingDepartment);
-        return "Status updated ";
+
+        if (departmentRepository
+                .existsByDepartmentCodeIgnoreCaseAndIsDeletedFalse(
+                        department.getDepartmentCode())) {
+            throw new IllegalArgumentException(
+                    "Another active department already uses this code"
+            );
+        }
+
+        department.setIsDeleted(false);
+
+        return mapToResponse(departmentRepository.save(department));
+    }
+
+    // GET DEPARTMENT ENTITY FOR INTERNAL USE
+    @Transactional(readOnly = true)
+    public Department getActiveDepartment(Long departmentId) {
+
+        return departmentRepository
+                .findByDepartmentIdAndIsDeletedFalse(departmentId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "Department not found"
+                        )
+                );
+    }
+
+    // ENTITY TO RESPONSE DTO
+    private DepartmentResponse mapToResponse(Department department) {
+
+        return new DepartmentResponse(
+                department.getDepartmentId(),
+                department.getDepartmentName(),
+                department.getDepartmentCode(),
+                department.getDescription(),
+                department.getIsActive(),
+                department.getCreatedAt(),
+                department.getUpdatedAt()
+        );
+    }
+
+    private String normalizeCode(String code) {
+        return code.trim().toUpperCase();
     }
 }

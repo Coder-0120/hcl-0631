@@ -1,47 +1,94 @@
+
 package com.college.collegeErp.department.controller;
 
-import com.college.collegeErp.department.entity.Department;
+import com.college.collegeErp.department.dto.DepartmentRequest;
+import com.college.collegeErp.department.dto.DepartmentUpdateRequest;
+import com.college.collegeErp.department.dto.DepartmentResponse;
 import com.college.collegeErp.department.service.DepartmentService;
+
+import jakarta.validation.Valid;
+
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.domain.Sort;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
 @RestController
-@RequestMapping("/api/departments")
+@RequestMapping("/api/v1/departments")
+@RequiredArgsConstructor
+@PreAuthorize("hasRole('ADMIN')")
 public class DepartmentController {
+
     private final DepartmentService departmentService;
 
-    public DepartmentController(DepartmentService departmentService) {
-        this.departmentService = departmentService;
-    }
     @PostMapping
-    public Department createDepartment(@RequestBody Department department) {
-        return departmentService.createDepartment(department);
-    }
-    @GetMapping
-    public List<Department> getAllDepartments(){
-        return departmentService.getAllDepartment();
-    }
-    @GetMapping("/{id}")
-    public Department getDepartmentById(@PathVariable Long id){
-        return departmentService.getDepartmentById(id);
-    }
-    @GetMapping("/code/{code}")
-    public Department getDepartmentByCode(@PathVariable String code){
-        return departmentService.getDepartmentByCode(code);
-    }
-    @PutMapping("/{id}")
-    public Department updateDepartmentById(@PathVariable Long id, @RequestBody Department department) {
-        return departmentService.updateDepartmentById(id,department);
-    }
-    @DeleteMapping("/{id}")
-    public String deleteDepartmentById(@PathVariable Long id){
-        return departmentService.deleteDepartmentById(id);
-    }
-    @PatchMapping("/{id}/status")
-    public String changeDepartmentStatus(@PathVariable Long id,@RequestBody boolean active){
-     departmentService.changeDepartmentStatus(id,active);
-     return "Department Status updated";
+    public ResponseEntity<DepartmentResponse> createDepartment(
+            @Valid @RequestBody DepartmentRequest request) {
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(departmentService.createDepartment(request));
     }
 
+    @PutMapping("/{id}")
+    public ResponseEntity<DepartmentResponse> updateDepartment(
+            @PathVariable Long id,
+            @Valid @RequestBody DepartmentUpdateRequest request) {
+
+        return ResponseEntity.ok(
+                departmentService.updateDepartment(id, request)
+        );
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<DepartmentResponse> getDepartmentById(
+            @PathVariable Long id) {
+
+        return ResponseEntity.ok(
+                departmentService.getDepartmentById(id)
+        );
+    }
+
+    @GetMapping
+    public ResponseEntity<Page<DepartmentResponse>> getDepartments(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Boolean active,
+            @PageableDefault(
+                    size = 10,
+                    sort = "departmentName",
+                    direction = Sort.Direction.ASC
+            ) Pageable pageable) {
+
+        return ResponseEntity.ok(
+                departmentService.getDepartments(
+                        keyword, active, pageable
+                )
+        );
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteDepartment(
+            @PathVariable Long id) {
+
+        departmentService.deleteDepartment(id);
+
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/{id}/restore")
+    public ResponseEntity<DepartmentResponse> restoreDepartment(
+            @PathVariable Long id) {
+
+        return ResponseEntity.ok(
+                departmentService.restoreDepartment(id)
+        );
+    }
 }

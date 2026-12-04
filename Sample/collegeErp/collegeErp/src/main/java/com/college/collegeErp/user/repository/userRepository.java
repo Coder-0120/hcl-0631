@@ -1,11 +1,20 @@
 package com.college.collegeErp.user.repository;
 
 import com.college.collegeErp.user.entity.User;
+import com.college.collegeErp.user.enums.Role;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import java.util.List;
+import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
-    User findUserByEmail(String email);
-    List<User> getUsersByRole(String role);
+
+    Optional<User> findByEmail(String email);
+
+    boolean existsByEmail(String email);
+
+    Optional<User> findByEmailAndEnabledTrue(String email);
+
+    long countByRole(Role role);
+
 }

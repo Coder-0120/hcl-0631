@@ -1,0 +1,69 @@
+
+services:
+  eureka:
+    image: hrms-eureka:latest
+    container_name: hrms-eureka
+    ports:
+      - "8761:8761"
+    networks:
+      - hrms-network
+
+  attendance:
+    image: hrms-attendance:latest
+    container_name: hrms-attendance
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: "${ATTENDANCE_DB_URL}"
+      SPRING_DATASOURCE_USERNAME: "${DB_USERNAME}"
+      SPRING_DATASOURCE_PASSWORD: "${DB_PASSWORD}"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://eureka:8761/eureka/"
+      EUREKA_INSTANCE_HOSTNAME: attendance
+    depends_on:
+      - eureka
+    networks:
+      - hrms-network
+
+  payroll:
+    image: hrms-payroll:latest
+    container_name: hrms-payroll
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: "${PAYROLL_DB_URL}"
+      SPRING_DATASOURCE_USERNAME: "${DB_USERNAME}"
+      SPRING_DATASOURCE_PASSWORD: "${DB_PASSWORD}"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://eureka:8761/eureka/"
+      EUREKA_INSTANCE_HOSTNAME: payroll
+    depends_on:
+      - eureka
+    networks:
+      - hrms-network
+
+  gateway:
+    image: hrms-gateway:latest
+    container_name: hrms-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://eureka:8761/eureka/"
+    depends_on:
+      - eureka
+      - attendance
+      - payroll
+    networks:
+      - hrms-network
+
+  frontend:
+    image: hrms-frontend:latest
+    container_name: hrms-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - gateway
+    networks:
+      - hrms-network
+
+networks:
+  hrms-network:
+    driver: bridge

@@ -7,14 +7,18 @@
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
         <module name="HRMS" />
-        <module name="hrmsdatabase" />
         <module name="springboot-practice" />
+        <module name="hrmsdatabase" />
       </profile>
     </annotationProcessing>
+    <bytecodeTargetLevel>
+      <module name="SOLID" target="17" />
+    </bytecodeTargetLevel>
   </component>
   <component name="JavacSettings">
     <option name="ADDITIONAL_OPTIONS_OVERRIDE">
       <module name="HRMS" options="-parameters" />
+      <module name="SOLID" options="-parameters" />
       <module name="hrmsdatabase" options="-parameters" />
       <module name="springboot-practice" options="-parameters" />
     </option>

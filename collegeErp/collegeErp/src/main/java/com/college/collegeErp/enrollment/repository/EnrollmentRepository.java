@@ -39,4 +39,8 @@ public interface EnrollmentRepository
     List<Enrollment> findAllByStatusAndIsDeletedFalse(
             EnrollmentStatus status
     );
+    Optional<Enrollment>
+    findFirstByStudentStudentIdAndStatusAndIsDeletedFalseOrderByCreatedAtDesc(
+            Long studentId, EnrollmentStatus status
+    );
 }

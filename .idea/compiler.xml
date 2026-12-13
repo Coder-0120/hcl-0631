@@ -6,9 +6,6 @@
         <sourceOutputDir name="target/generated-sources/annotations" />
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
-        <module name="HRMS" />
-        <module name="springboot-practice" />
-        <module name="hrmsdatabase (1)" />
       </profile>
       <profile name="Annotation profile for collegeErp" enabled="true">
         <sourceOutputDir name="target/generated-sources/annotations" />
@@ -21,7 +18,10 @@
       </profile>
     </annotationProcessing>
     <bytecodeTargetLevel>
+      <module name="HRMS" target="21" />
       <module name="hrmsdatabase" target="21" />
+      <module name="hrmsdatabase (1)" target="21" />
+      <module name="springboot-practice" target="21" />
     </bytecodeTargetLevel>
   </component>
   <component name="JavacSettings">

@@ -17,6 +17,7 @@ public interface FacultyRepository extends JpaRepository<Faculty, Long> {
     boolean existsByEmployeeCode(String employeeCode);
 
     boolean existsByUserUserId(Long userId);
+    Optional<Faculty> findByUserEmail(String email);
 
     @Query("""
             SELECT f FROM Faculty f

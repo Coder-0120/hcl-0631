@@ -26,4 +26,5 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     List<Student> findAllByCourseCourseIdAndStatusAndIsDeletedFalse(
             Long courseId, StudentStatus status
     );
+    Optional<Student> findByUserEmail(String email);
 }

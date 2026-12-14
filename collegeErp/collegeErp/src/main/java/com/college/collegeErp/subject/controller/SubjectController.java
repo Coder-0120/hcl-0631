@@ -4,6 +4,7 @@ import com.college.collegeErp.subject.dto.*;
 import com.college.collegeErp.subject.enums.SubjectType;
 import com.college.collegeErp.subject.service.SubjectService;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/subjects")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('ADMIN')")
+@SecurityRequirement(name = "bearerAuth")
 public class SubjectController {
 
     private final SubjectService subjectService;

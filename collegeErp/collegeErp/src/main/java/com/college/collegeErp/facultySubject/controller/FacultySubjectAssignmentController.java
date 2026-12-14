@@ -3,6 +3,7 @@ package com.college.collegeErp.facultySubject.controller;
 import com.college.collegeErp.facultySubject.dto.*;
 import com.college.collegeErp.facultySubject.service.FacultySubjectAssignmentService;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -16,6 +17,7 @@ import java.util.List;
 @RequestMapping("/api/v1/faculty-subject-assignments")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('ADMIN')")
+@SecurityRequirement(name = "bearerAuth")
 public class FacultySubjectAssignmentController {
 
     private final FacultySubjectAssignmentService service;

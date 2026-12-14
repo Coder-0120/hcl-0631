@@ -6,6 +6,7 @@ import com.college.collegeErp.auth.dto.PasswordChangeRequest;
 import com.college.collegeErp.auth.service.AuthService;
 import com.college.collegeErp.security.AppUserDetails;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 
 import lombok.RequiredArgsConstructor;
@@ -32,7 +33,7 @@ public class AuthController {
                 authService.login(request)
         );
     }
-
+    @SecurityRequirement(name = "bearerAuth")
     @PostMapping("/change-password")
     public ResponseEntity<String> changePassword(
 
@@ -54,7 +55,7 @@ public class AuthController {
                 "Password changed successfully. Please login again."
         );
     }
-
+    @SecurityRequirement(name = "bearerAuth")
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(
 

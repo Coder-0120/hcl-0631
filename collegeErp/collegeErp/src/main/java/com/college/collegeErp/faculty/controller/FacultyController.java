@@ -4,6 +4,7 @@ import com.college.collegeErp.faculty.dto.*;
 import com.college.collegeErp.faculty.enums.FacultyStatus;
 import com.college.collegeErp.faculty.service.FacultyService;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/faculty")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('ADMIN')")
+@SecurityRequirement(name = "bearerAuth")
 public class FacultyController {
 
     private final FacultyService facultyService;

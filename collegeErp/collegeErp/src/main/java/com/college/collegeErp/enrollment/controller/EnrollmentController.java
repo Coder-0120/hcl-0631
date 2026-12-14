@@ -4,6 +4,7 @@ import com.college.collegeErp.enrollment.dto.*;
 import com.college.collegeErp.enrollment.enums.EnrollmentStatus;
 import com.college.collegeErp.enrollment.service.EnrollmentService;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -17,6 +18,7 @@ import java.util.List;
 @RequestMapping("/api/v1/enrollments")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('ADMIN')")
+@SecurityRequirement(name = "bearerAuth")
 public class EnrollmentController {
 
     private final EnrollmentService enrollmentService;

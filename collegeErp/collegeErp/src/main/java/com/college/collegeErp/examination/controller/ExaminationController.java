@@ -4,6 +4,7 @@ import com.college.collegeErp.examination.dto.*;
 import com.college.collegeErp.examination.enums.ExamStatus;
 import com.college.collegeErp.examination.service.ExaminationService;
 import com.college.collegeErp.result.dto.*;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController @RequestMapping("/api/v1/exams") @RequiredArgsConstructor
+@SecurityRequirement(name = "bearerAuth")
 public class ExaminationController {
     private final ExaminationService service;
     @PostMapping @PreAuthorize("hasRole('ADMIN')")

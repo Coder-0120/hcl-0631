@@ -3,6 +3,7 @@ package com.college.collegeErp.attendance.controller;
 import com.college.collegeErp.attendance.dto.AttendanceRequest;
 import com.college.collegeErp.attendance.dto.AttendanceResponse;
 import com.college.collegeErp.attendance.service.AttendanceService;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.List;
@@ -27,6 +28,7 @@ public class AttendanceController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('ADMIN', 'FACULTY')")
+    @SecurityRequirement(name = "bearerAuth")
     public AttendanceResponse markAttendance(
             @Valid @RequestBody AttendanceRequest request,
             Authentication authentication) {

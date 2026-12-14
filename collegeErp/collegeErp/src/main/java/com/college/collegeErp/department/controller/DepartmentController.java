@@ -6,6 +6,7 @@ import com.college.collegeErp.department.dto.DepartmentUpdateRequest;
 import com.college.collegeErp.department.dto.DepartmentResponse;
 import com.college.collegeErp.department.service.DepartmentService;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/departments")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('ADMIN')")
+@SecurityRequirement(name = "bearerAuth")
 public class DepartmentController {
 
     private final DepartmentService departmentService;

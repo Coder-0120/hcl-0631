@@ -3,6 +3,7 @@ package com.college.collegeErp.semester.controller;
 import com.college.collegeErp.semester.dto.*;
 import com.college.collegeErp.semester.service.SemesterService;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/semesters")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('ADMIN')")
+@SecurityRequirement(name = "bearerAuth")
 public class SemesterController {
 
     private final SemesterService semesterService;

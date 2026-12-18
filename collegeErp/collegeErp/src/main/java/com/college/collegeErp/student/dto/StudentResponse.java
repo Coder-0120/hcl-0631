@@ -23,6 +23,7 @@ public record StudentResponse(
         StudentStatus status,
         Long courseId,
         String courseName,
+        String section,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {}

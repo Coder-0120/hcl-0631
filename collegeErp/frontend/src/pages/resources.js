@@ -4,7 +4,7 @@ export const resourceDefinitions = {
   students: {
     title: 'Students', description: 'Manage student records, admissions, and course placement.',
     apiKey: 'students', idField: 'studentId', createLabel: 'Add student', createdSecret: 'temporaryPassword', createdIdentifier: { label: 'Enrollment number', path: 'student.enrollmentNumber' },
-    columns: [['enrollmentNumber', 'Enrollment no.'], ['fullName', 'Student'], ['email', 'Email'], ['phone', 'Phone'], ['courseName', 'Course'], ['admissionDate', 'Admission date'], ['status', 'Status']],
+    columns: [['enrollmentNumber', 'Enrollment no.'], ['fullName', 'Student'], ['email', 'Email'], ['phone', 'Phone'], ['courseName', 'Course'], ['section', 'Section'], ['admissionDate', 'Admission date'], ['status', 'Status']],
     fields: [
       { name: 'firstName', label: 'First name', required: true }, { name: 'lastName', label: 'Last name', required: true },
       { name: 'email', label: 'Email', type: 'email', required: true }, { name: 'phone', label: 'Phone', required: true },
@@ -14,9 +14,10 @@ export const resourceDefinitions = {
       { name: 'guardianName', label: 'Guardian name', required: true }, { name: 'guardianPhone', label: 'Guardian phone', required: true },
       { name: 'guardianEmail', label: 'Guardian email', type: 'email' }, { name: 'guardianRelation', label: 'Guardian relation', required: true },
       { name: 'courseId', label: 'Course', type: 'select', source: 'courses', valueKey: 'courseId', labelKey: 'courseName', required: true },
+      { name: 'section', label: 'Section', placeholder: 'A (default)', defaultValue: 'A' },
     ],
     editFields: [
-      'firstName', 'lastName', 'phone', 'dateOfBirth', 'gender', 'guardianName', 'guardianPhone', 'guardianEmail', 'guardianRelation', 'status', 'courseId',
+      'firstName', 'lastName', 'phone', 'dateOfBirth', 'gender', 'guardianName', 'guardianPhone', 'guardianEmail', 'guardianRelation', 'status', 'courseId', 'section',
     ],
     filters: [
       { name: 'status', label: 'All statuses', options: ['ACTIVE', 'INACTIVE', 'GRADUATED', 'SUSPENDED'] },
@@ -50,7 +51,7 @@ export const resourceDefinitions = {
     filters: [{ name: 'active', label: 'All statuses', options: [{ value: 'true', label: 'Active' }, { value: 'false', label: 'Inactive' }] }],
   },
   courses: {
-    title: 'Courses', description: 'Manage programs, degree levels, and academic duration.',
+    title: 'Courses', description: 'Create a course once. Its semester structure is generated automatically.',
     apiKey: 'courses', idField: 'courseId', columns: [['courseCode', 'Code'], ['courseName', 'Course'], ['degreeLevel', 'Level'], ['departmentName', 'Department'], ['durationYears', 'Years'], ['isActive', 'Status']],
     fields: [
       { name: 'courseName', label: 'Course name', required: true }, { name: 'courseCode', label: 'Course code', required: true },
@@ -67,7 +68,7 @@ export const resourceDefinitions = {
     ],
   },
   semesters: {
-    title: 'Semesters', description: 'Configure semester sequencing within each course.',
+    title: 'Semesters', description: 'Semesters are generated automatically when a course is created. Edit them here if needed.',
     apiKey: 'semesters', idField: 'semesterId', columns: [['courseName', 'Course'], ['semesterNumber', 'Number'], ['semesterName', 'Semester'], ['description', 'Description'], ['isActive', 'Status']],
     fields: [{ name: 'semesterNumber', label: 'Semester number', type: 'number', min: 1, max: 20, required: true }, { name: 'semesterName', label: 'Semester name', required: true }, { name: 'description', label: 'Description', type: 'textarea' }, { name: 'courseId', label: 'Course', type: 'select', source: 'courses', valueKey: 'courseId', labelKey: 'courseName', required: true }],
     editFields: ['semesterNumber', 'semesterName', 'description', 'isActive', 'courseId'],

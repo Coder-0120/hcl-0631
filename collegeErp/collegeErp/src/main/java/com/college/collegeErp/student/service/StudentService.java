@@ -2,7 +2,10 @@ package com.college.collegeErp.student.service;
 
 import com.college.collegeErp.course.entity.Course;
 import com.college.collegeErp.course.repository.CourseRepository;
-import com.college.collegeErp.security.AppUserDetails;
+import com.college.collegeErp.semester.repository.SemesterRepository;
+import com.college.collegeErp.enrollment.repository.EnrollmentRepository;
+import com.college.collegeErp.enrollment.entity.Enrollment;
+import com.college.collegeErp.enrollment.enums.EnrollmentStatus;
 import com.college.collegeErp.student.dto.*;
 import com.college.collegeErp.student.entity.Student;
 import com.college.collegeErp.student.enums.StudentStatus;
@@ -32,6 +35,8 @@ public class StudentService {
     private final StudentRepository studentRepository;
     private final UserRepository userRepository;
     private final CourseRepository courseRepository;
+    private final SemesterRepository semesterRepository;
+    private final EnrollmentRepository enrollmentRepository;
     private final PasswordEncoder passwordEncoder;
 
     public StudentCreateResponse createStudent(StudentRequest request) {
@@ -72,10 +77,28 @@ public class StudentService {
                 .status(StudentStatus.ACTIVE)
                 .user(user)
                 .course(course)
+                .section(request.section() == null || request.section().isBlank() ? "A" : request.section().trim().toUpperCase())
                 .isDeleted(false)
                 .build();
 
         student = studentRepository.saveAndFlush(student);
+
+        final Student admittedStudent = student;
+
+        // Admission workflow: automatically place the student in semester 1 when it exists.
+        semesterRepository.findAll().stream()
+                .filter(sem -> !Boolean.TRUE.equals(sem.getIsDeleted())
+                        && Boolean.TRUE.equals(sem.getIsActive())
+                        && sem.getCourse().getCourseId().equals(course.getCourseId())
+                        && sem.getSemesterNumber() == 1)
+                .findFirst().ifPresent(firstSemester -> {
+                    int startYear = request.admissionDate().getYear();
+                    String academicYear = startYear + "-" + (startYear + 1);
+                    enrollmentRepository.save(Enrollment.builder()
+                            .student(admittedStudent).semester(firstSemester).academicYear(academicYear)
+                            .enrollmentDate(request.admissionDate()).status(EnrollmentStatus.ACTIVE)
+                            .isDeleted(false).build());
+                });
 
         return new StudentCreateResponse(
                 mapToResponse(student),
@@ -117,6 +140,7 @@ public class StudentService {
         student.setGuardianRelation(request.guardianRelation());
         student.setStatus(request.status());
         student.setCourse(course);
+        student.setSection(request.section() == null || request.section().isBlank() ? "A" : request.section().trim().toUpperCase());
         student.setUpdatedAt(LocalDateTime.now());
 
         user.setEnabled(request.status() == StudentStatus.ACTIVE);
@@ -239,6 +263,7 @@ public class StudentService {
                 student.getStatus(),
                 course.getCourseId(),
                 course.getCourseName(),
+                student.getSection(),
                 student.getCreatedAt(),
                 student.getUpdatedAt()
         );

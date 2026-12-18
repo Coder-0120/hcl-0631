@@ -35,6 +35,7 @@ export const api = {
   assignments: {
     ...resource('/faculty-subject-assignments'),
     byFaculty: (id) => http.get(`/faculty-subject-assignments/faculty/${id}`).then((r) => r.data),
+    mine: () => http.get('/faculty-subject-assignments/my').then((r) => r.data),
     bySubject: (id) => http.get(`/faculty-subject-assignments/subject/${id}`).then((r) => r.data),
     byYear: (year) => http.get(`/faculty-subject-assignments/academic-year/${encodeURIComponent(year)}`).then((r) => r.data),
   },
@@ -44,6 +45,8 @@ export const api = {
     byStudent: (id) => http.get(`/attendance/student/${id}`).then((r) => r.data),
     mine: () => http.get('/attendance/me').then((r) => r.data),
     byAssignment: (id, date) => http.get(`/attendance/assignment/${id}`, { params: date ? { date } : undefined }).then((r) => r.data),
+    roster: (id, date) => http.get(`/attendance/assignment/${id}/roster`, { params: { date } }).then((r) => r.data),
+    markBulk: (body) => http.post('/attendance/bulk', body).then((r) => r.data),
   },
   exams: {
     list: () => http.get('/exams').then((r) => r.data),

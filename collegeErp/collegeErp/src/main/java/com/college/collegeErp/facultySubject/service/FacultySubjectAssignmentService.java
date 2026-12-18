@@ -3,6 +3,7 @@ package com.college.collegeErp.facultySubject.service;
 import com.college.collegeErp.faculty.entity.Faculty;
 import com.college.collegeErp.faculty.enums.FacultyStatus;
 import com.college.collegeErp.faculty.service.FacultyService;
+import com.college.collegeErp.faculty.repository.FacultyRepository;
 
 import com.college.collegeErp.subject.entity.Subject;
 import com.college.collegeErp.subject.service.SubjectService;
@@ -27,6 +28,7 @@ public class FacultySubjectAssignmentService {
 
     private final FacultySubjectAssignmentRepository repository;
     private final FacultyService facultyService;
+    private final FacultyRepository facultyRepository;
     private final SubjectService subjectService;
 
     // CREATE
@@ -74,6 +76,16 @@ public class FacultySubjectAssignmentService {
     public AssignmentResponse getAssignment(Long id) {
 
         return mapToResponse(getActiveAssignment(id));
+    }
+
+    // GET ASSIGNMENTS FOR THE SIGNED-IN FACULTY MEMBER
+    @Transactional(readOnly = true)
+    public List<AssignmentResponse> getMyAssignments(String email) {
+        Faculty faculty = facultyRepository.findByUserEmail(email)
+                .orElseThrow(() -> new IllegalArgumentException("Faculty profile not found"));
+        return repository.findAllByFacultyFacultyIdAndIsDeletedFalse(faculty.getFacultyId())
+                .stream().filter(a -> Boolean.TRUE.equals(a.getIsActive()))
+                .map(this::mapToResponse).toList();
     }
 
     // GET BY FACULTY

@@ -44,5 +44,7 @@ public record StudentRequest(
         String guardianRelation,
 
         @NotNull
-        Long courseId
+        Long courseId,
+
+        @Size(max = 20) String section
 ) {}

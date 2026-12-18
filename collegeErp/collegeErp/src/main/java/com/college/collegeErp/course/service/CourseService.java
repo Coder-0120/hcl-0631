@@ -5,6 +5,8 @@ import com.college.collegeErp.course.entity.Course;
 import com.college.collegeErp.course.repository.CourseRepository;
 import com.college.collegeErp.department.entity.Department;
 import com.college.collegeErp.department.service.DepartmentService;
+import com.college.collegeErp.semester.entity.Semester;
+import com.college.collegeErp.semester.repository.SemesterRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -22,6 +24,7 @@ public class CourseService {
 
     private final CourseRepository courseRepository;
     private final DepartmentService departmentService;
+    private final SemesterRepository semesterRepository;
 
     // CREATE COURSE
     public CourseResponse createCourse(CourseRequest request) {
@@ -46,7 +49,20 @@ public class CourseService {
                 .isDeleted(false)
                 .build();
 
-        return mapToResponse(courseRepository.save(course));
+        Course savedCourse = courseRepository.saveAndFlush(course);
+
+        // Create the course's semester structure automatically during setup.
+        for (int number = 1; number <= savedCourse.getTotalSemesters(); number++) {
+            semesterRepository.save(Semester.builder()
+                    .semesterNumber(number)
+                    .semesterName("Semester " + number)
+                    .description("Auto-created academic semester for " + savedCourse.getCourseName())
+                    .course(savedCourse)
+                    .isActive(true)
+                    .isDeleted(false)
+                    .build());
+        }
+        return mapToResponse(savedCourse);
     }
 
     // UPDATE COURSE

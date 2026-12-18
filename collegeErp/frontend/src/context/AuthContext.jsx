@@ -3,6 +3,7 @@ import { api } from '../api/services.js';
 import { TOKEN_KEY, USER_KEY } from '../api/http.js';
 
 const AuthContext = createContext(null);
+let profileRequestPromise = null;
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
@@ -25,15 +26,23 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (!localStorage.getItem(TOKEN_KEY)) return;
+    if (user?.mustChangePassword) {
+      setReady(true);
+      return;
+    }
     let active = true;
-    api.profile()
+    profileRequestPromise = profileRequestPromise || api.profile();
+    profileRequestPromise
       .then((profile) => {
         if (!active) return;
         const merged = { ...profile, role: profile.role || user?.role };
         localStorage.setItem(USER_KEY, JSON.stringify(merged));
         setUser(merged);
       })
-      .catch(() => clearSession())
+      .catch(() => {
+        profileRequestPromise = null;
+        if (active) clearSession();
+      })
       .finally(() => { if (active) setReady(true); });
     return () => { active = false; };
   }, []);
@@ -41,7 +50,22 @@ export function AuthProvider({ children }) {
   const login = useCallback(async (credentials) => {
     const response = await api.login(credentials);
     localStorage.setItem(TOKEN_KEY, response.token);
+    if (response.mustChangePassword) {
+      const authenticatedUser = {
+        userId: response.userId,
+        firstName: response.firstName,
+        lastName: response.lastName,
+        email: response.email,
+        role: response.role,
+        mustChangePassword: true,
+      };
+      localStorage.setItem(USER_KEY, JSON.stringify(authenticatedUser));
+      setUser(authenticatedUser);
+      setReady(true);
+      return authenticatedUser;
+    }
     try {
+      profileRequestPromise = null;
       const profile = await api.profile();
       const authenticatedUser = {
         ...profile,
@@ -54,8 +78,10 @@ export function AuthProvider({ children }) {
       };
       localStorage.setItem(USER_KEY, JSON.stringify(authenticatedUser));
       setUser(authenticatedUser);
+      setReady(true);
       return authenticatedUser;
     } catch (error) {
+      profileRequestPromise = null;
       clearSession();
       throw error;
     }

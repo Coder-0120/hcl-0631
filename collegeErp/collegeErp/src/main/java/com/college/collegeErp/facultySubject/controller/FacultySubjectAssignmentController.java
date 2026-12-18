@@ -16,12 +16,12 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/faculty-subject-assignments")
 @RequiredArgsConstructor
-@PreAuthorize("hasRole('ADMIN')")
 @SecurityRequirement(name = "bearerAuth")
 public class FacultySubjectAssignmentController {
 
     private final FacultySubjectAssignmentService service;
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public AssignmentResponse create(
@@ -29,34 +29,46 @@ public class FacultySubjectAssignmentController {
         return service.createAssignment(request);
     }
 
+    @GetMapping("/my")
+    @PreAuthorize("hasRole('FACULTY')")
+    public List<AssignmentResponse> getMyAssignments(org.springframework.security.core.Authentication authentication) {
+        return service.getMyAssignments(authentication.getName());
+    }
+
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public List<AssignmentResponse> getAll() {
         return service.getAllAssignments();
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/{id}")
     public AssignmentResponse getById(@PathVariable Long id) {
         return service.getAssignment(id);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/faculty/{facultyId}")
     public List<AssignmentResponse> getByFaculty(
             @PathVariable Long facultyId) {
         return service.getByFaculty(facultyId);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/subject/{subjectId}")
     public List<AssignmentResponse> getBySubject(
             @PathVariable Long subjectId) {
         return service.getBySubject(subjectId);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/academic-year/{year}")
     public List<AssignmentResponse> getByAcademicYear(
             @PathVariable String year) {
         return service.getByAcademicYear(year);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}")
     public AssignmentResponse update(
             @PathVariable Long id,
@@ -64,12 +76,14 @@ public class FacultySubjectAssignmentController {
         return service.updateAssignment(id, request);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
         service.deleteAssignment(id);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PatchMapping("/{id}/restore")
     public AssignmentResponse restore(@PathVariable Long id) {
         return service.restoreAssignment(id);

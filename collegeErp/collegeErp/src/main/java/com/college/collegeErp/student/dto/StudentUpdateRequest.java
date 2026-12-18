@@ -21,5 +21,6 @@ public record StudentUpdateRequest(
         @NotBlank String guardianRelation,
 
         @NotNull StudentStatus status,
-        @NotNull Long courseId
+        @NotNull Long courseId,
+        @Size(max = 20) String section
 ) {}

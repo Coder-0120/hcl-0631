@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { Eye, Pencil, Plus, RotateCcw, Search, Trash2, History } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api, listItems } from '../api/services.js';
@@ -232,8 +232,9 @@ export default function ResourcePage({ config, canManage = true }) {
             : filtered.length === 0 ? <EmptyState title={`No ${config.title.toLowerCase()} found`} text={search || Object.values(filters).some(Boolean) ? 'Adjust your search or filters and try again.' : 'Create the first record to get started.'} />
               : <div className="table-responsive"><table className="table app-table align-middle mb-0">
                 <thead><tr>{config.columns.map(([, title]) => <th key={title}>{title}</th>)}<th className="actions-heading">Actions</th></tr></thead>
-                <tbody>{filtered.map((record) => {
-                  return <tr key={record[config.idField]}>
+                <tbody>{filtered.map((record, index) => {
+                  const recordKey = record[config.idField] ?? record.id ?? `${config.apiKey}-${index}`;
+                  return <tr key={recordKey}>
                     {config.columns.map(([key, title]) => {
                       const value = getFieldValue(record, key);
                       return <td key={title}>{key === 'status' || key === 'isActive' || key === 'published' || key === 'noticeState'
@@ -245,11 +246,11 @@ export default function ResourcePage({ config, canManage = true }) {
                     <td><div className="row-actions">
                       <button className="icon-button small-icon" onClick={() => openDetails(record)} aria-label="View details" title="View details"><Eye size={16} /></button>
                       {!config.hideEdit && <button className="icon-button small-icon" onClick={() => { setSelectedRecord(record); setModal({ mode: 'edit' }); }} aria-label="Edit" title="Edit"><Pencil size={15} /></button>}
-                      {config.apiKey === 'enrollments' && record.status === 'ACTIVE' && canManage && <>
+                      {config.apiKey === 'enrollments' && record.status === 'ACTIVE' && canManage && <Fragment key={`enrollment-actions-${recordKey}`}>
                         <button className="button button-outline mini-action" onClick={() => { setSelectedRecord(record); setModal({ mode: 'promote' }); }}>Promote</button>
                         <button className="icon-button small-icon" onClick={() => setConfirmation({ title: 'Complete enrollment', description: `Mark ${labelFor(record) || 'this enrollment'} as complete? This operation cannot be undone.`, confirmLabel: 'Complete enrollment', action: () => completeEnrollment(record) })} aria-label="Complete enrollment" title="Complete enrollment"><RotateCcw size={15} /></button>
-                      </>}
-                      {config.apiKey === 'enrollments' && canManage && <><button className="icon-button small-icon" onClick={() => openEnrollmentHistory(record)} aria-label="Student enrollment history" title="Student enrollment history"><History size={15} /></button><button className="icon-button small-icon danger-icon" onClick={() => setConfirmation({ title: 'Delete enrollment', description: `Delete the enrollment for ${record.studentName || 'this student'}? The record can be restored by ID.`, confirmLabel: 'Delete enrollment', action: () => removeRecord(record) })} aria-label="Delete enrollment" title="Delete enrollment"><Trash2 size={15} /></button></>}
+                      </Fragment>}
+                      {config.apiKey === 'enrollments' && canManage && <Fragment key={`enrollment-record-actions-${recordKey}`}><button className="icon-button small-icon" onClick={() => openEnrollmentHistory(record)} aria-label="Student enrollment history" title="Student enrollment history"><History size={15} /></button><button className="icon-button small-icon danger-icon" onClick={() => setConfirmation({ title: 'Delete enrollment', description: `Delete the enrollment for ${record.studentName || 'this student'}? The record can be restored by ID.`, confirmLabel: 'Delete enrollment', action: () => removeRecord(record) })} aria-label="Delete enrollment" title="Delete enrollment"><Trash2 size={15} /></button></Fragment>}
                       {config.apiKey !== 'notices' && config.apiKey !== 'enrollments' && canManage && <button className="icon-button small-icon danger-icon" onClick={() => setConfirmation({ title: 'Delete record', description: `Delete ${labelFor(record) || 'this record'}? The record can be restored by ID if supported.`, confirmLabel: 'Delete record', action: () => removeRecord(record) })} aria-label="Delete" title="Delete"><Trash2 size={15} /></button>}
                       {config.apiKey === 'notices' && canManage && <button className="icon-button small-icon danger-icon" onClick={() => setConfirmation({ title: 'Delete notice', description: `Delete “${record.title}”? This operation cannot be undone.`, confirmLabel: 'Delete notice', action: () => removeRecord(record) })} aria-label="Delete notice" title="Delete notice"><Trash2 size={15} /></button>}
                     </div></td>
@@ -315,11 +316,11 @@ function FormInput({ field, current, context }) {
   return <label className={`form-field ${field.type === 'textarea' ? 'field-span' : ''}`} htmlFor={field.name}>
     <span>{field.label}{field.required && <i aria-hidden="true"> *</i>}</span>
     {field.type === 'select'
-      ? <select {...common} className="form-select"><option value="">Select…</option>{(field.options || options).map((option) => {
+      ? <select {...common} className="form-select"><option value="">Select…</option>{(field.options || options).map((option, index) => {
         const optionValue = typeof option === 'string' ? option : option[field.valueKey];
         const text = typeof option === 'string' ? option.replaceAll('_', ' ') : (labelFor(option) || option[field.labelKey]);
         const optionLabel = field.valueKey === 'semesterId' ? getFieldValue(option, 'semesterLabel') : text;
-        return <option key={optionValue} value={optionValue}>{optionLabel}</option>;
+        return <option key={optionValue ?? `${field.name}-${index}`} value={optionValue}>{optionLabel}</option>;
       })}</select>
       : field.type === 'textarea'
         ? <textarea {...common} rows={3} />
@@ -348,10 +349,10 @@ function FilterInput({ filter, value, onChange }) {
   if (filter.type === 'text') return <input className="form-control filter-select" type="text" value={value} onChange={(event) => onChange(event.target.value)} placeholder={filter.placeholder || filter.label} aria-label={filter.label} />;
   return <select className="form-select filter-select" value={value} onChange={(event) => onChange(event.target.value)} aria-label={filter.label}>
     <option value="">{filter.label}</option>
-    {items.map((item) => {
+    {items.map((item, index) => {
       const optionValue = typeof item === 'string' ? item : item.value;
       const label = typeof item === 'string' ? item.replaceAll('_', ' ') : item.label;
-      return <option key={optionValue} value={optionValue}>{label}</option>;
+      return <option key={optionValue ?? `${filter.name}-${index}`} value={optionValue}>{label}</option>;
     })}
   </select>;
 }

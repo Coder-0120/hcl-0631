@@ -2,6 +2,8 @@ package com.college.collegeErp.attendance.controller;
 
 import com.college.collegeErp.attendance.dto.AttendanceRequest;
 import com.college.collegeErp.attendance.dto.AttendanceResponse;
+import com.college.collegeErp.attendance.dto.BulkAttendanceRequest;
+import com.college.collegeErp.attendance.dto.AttendanceRosterRow;
 import com.college.collegeErp.attendance.service.AttendanceService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
@@ -33,13 +35,24 @@ public class AttendanceController {
             @Valid @RequestBody AttendanceRequest request,
             Authentication authentication) {
 
-        System.out.println("========== ATTENDANCE DEBUG ==========");
-        System.out.println("Username: " + authentication.getName());
-        System.out.println("Authorities: " + authentication.getAuthorities());
-        System.out.println("Authenticated: " + authentication.isAuthenticated());
-        System.out.println("======================================");
-
         return attendanceService.markAttendance(request, authentication);
+    }
+
+    @GetMapping("/assignment/{assignmentId}/roster")
+    @PreAuthorize("hasAnyRole('ADMIN', 'FACULTY')")
+    @SecurityRequirement(name = "bearerAuth")
+    public List<AttendanceRosterRow> getRoster(@PathVariable Long assignmentId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            Authentication authentication) {
+        return attendanceService.getRoster(assignmentId, date, authentication);
+    }
+
+    @PostMapping("/bulk")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('ADMIN', 'FACULTY')")
+    @SecurityRequirement(name = "bearerAuth")
+    public List<AttendanceResponse> markBulk(@Valid @RequestBody BulkAttendanceRequest request, Authentication authentication) {
+        return attendanceService.markBulkAttendance(request, authentication);
     }
 
     // View all attendance - Admin only

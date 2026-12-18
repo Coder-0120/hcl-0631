@@ -29,6 +29,15 @@ public class FacultyController {
 
     private final FacultyService facultyService;
 
+    // SELF-SERVICE PROFILE FOR THE SIGNED-IN FACULTY MEMBER
+    @GetMapping("/me")
+    @PreAuthorize("hasRole('FACULTY')")
+    public ResponseEntity<FacultyResponse> getMyProfile(
+            org.springframework.security.core.Authentication authentication
+    ) {
+        return ResponseEntity.ok(facultyService.getMyProfile(authentication.getName()));
+    }
+
     // CREATE FACULTY
     @PostMapping
     public ResponseEntity<FacultyCreateResponse> createFaculty(

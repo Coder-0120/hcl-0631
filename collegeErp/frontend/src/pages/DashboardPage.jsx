@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { ArrowUpRight, BookOpen, CalendarDays, ClipboardCheck, GraduationCap, Landmark, UsersRound } from 'lucide-react';
+import { ArrowUpRight, BookOpen, CalendarDays, ClipboardCheck, GraduationCap, Landmark, UsersRound, Mail, Phone, Briefcase, BookOpenCheck, Building2, UserRound } from 'lucide-react';
 import { useReducedMotion } from 'framer-motion';
 import { format } from 'date-fns';
 import { api, listItems } from '../api/services.js';
@@ -111,6 +111,8 @@ function AdminDashboard() {
 }
 
 function FacultyDashboard() {
+  const [profile, setProfile] = useState(null);
+  const [assignments, setAssignments] = useState([]);
   const [exams, setExams] = useState([]);
   const [notices, setNotices] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -118,31 +120,55 @@ function FacultyDashboard() {
   async function load() {
     setLoading(true); setError('');
     try {
-      const [examData, noticeData] = await Promise.all([api.exams.list(), api.notices.list()]);
+      const [profileData, assignmentData, examData, noticeData] = await Promise.all([
+        api.faculty.me(), api.assignments.mine(), api.exams.list(), api.notices.list(),
+      ]);
+      setProfile(profileData);
+      setAssignments(listItems(assignmentData).filter((a) => a.isActive !== false));
       setExams(listItems(examData)); setNotices(listItems(noticeData));
     } catch (requestError) { setError(getErrorMessage(requestError)); }
     finally { setLoading(false); }
   }
   useEffect(() => { load(); }, []);
+  const fullName = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ') || profile?.fullName || 'Faculty member';
+  const uniqueSubjects = new Set(assignments.map((a) => a.subjectId)).size;
+  const uniqueClasses = new Set(assignments.map((a) => `${a.courseId}-${a.semesterId}-${a.section}-${a.academicYear}`)).size;
   return <div className="page-content">
-    <PageTitle eyebrow="Faculty workspace" title="Welcome back" description="Your teaching workspace, schedules, and institutional announcements." />
-    {error ? <ErrorState error={error} retry={load} /> : loading ? <LoadingState /> : <>
-      <div className="notice-banner"><div className="notice-banner-icon"><GraduationCap size={22} /></div><div><strong>Academic records, in one place</strong><p>Use the sidebar to review examinations, mark attendance for assigned classes, and read published notices.</p></div><ArrowUpRight size={19} /></div>
+    <PageTitle eyebrow="Faculty workspace" title={`Welcome, ${profile?.firstName || 'Faculty'}`} description="Your teaching profile, assigned classes and academic updates." />
+    {loading ? <LoadingState /> : error ? <ErrorState error={error} retry={load} /> : <>
+      <section className="profile-hero panel">
+        <div className="profile-avatar"><GraduationCap size={27}/></div>
+        <div className="profile-hero-copy"><span className="eyebrow">Faculty profile</span><h2>{fullName}</h2><p>{profile?.designation || 'Faculty'} · {profile?.departmentName || 'Department not assigned'}</p></div>
+        <div className="profile-code"><span>EMPLOYEE CODE</span><strong>{profile?.employeeCode || '—'}</strong></div>
+      </section>
+      <div className="profile-detail-grid">
+        <ProfileDetail icon={Mail} label="Email" value={profile?.email}/>
+        <ProfileDetail icon={Phone} label="Phone" value={profile?.phone}/>
+        <ProfileDetail icon={Building2} label="Department" value={profile?.departmentName}/>
+        <ProfileDetail icon={Briefcase} label="Qualification" value={profile?.qualification}/>
+        <ProfileDetail icon={BookOpen} label="Specialization" value={profile?.specialization}/>
+        <ProfileDetail icon={CalendarDays} label="Experience" value={profile?.experience != null ? `${profile.experience} years` : null}/>
+      </div>
+      <div className="stats-grid student-stats">
+        <StatOverview title="Assigned subjects" count={uniqueSubjects} caption="Distinct subjects assigned" icon={BookOpenCheck}/>
+        <StatOverview title="Teaching classes" count={uniqueClasses} caption="Course, semester and section groups" icon={UsersRound}/>
+        <StatOverview title="Examinations" count={exams.length} caption="Institution examination schedule" icon={CalendarDays}/>
+        <StatOverview title="Notices" count={notices.length} caption="Published announcements" icon={Landmark}/>
+      </div>
       <div className="portal-grid">
-        <section className="panel portal-panel"><div className="panel-heading"><div><h2>Examination schedule</h2><p>Schedules available to your role</p></div><span className="subtle-count">{exams.length}</span></div>
-          {exams.length ? <div className="compact-list">{exams.slice(0, 5).map((exam) => <div className="compact-row" key={exam.examId}><div><strong>{exam.examName}</strong><p>{exam.subjectName || 'Subject not specified'} · {exam.examDate || 'Date pending'}</p></div><StatusBadge value={exam.status} /></div>)}</div> : <EmptyState title="No examinations scheduled" text="Examinations will appear here when the institution publishes them." />}
+        <section className="panel portal-panel"><div className="panel-heading"><div><h2>My assigned classes</h2><p>Only classes assigned to your faculty account</p></div><span className="subtle-count">{assignments.length}</span></div>
+          {assignments.length ? <div className="compact-list">{assignments.map((a) => <div className="compact-row" key={a.assignmentId}><div><strong>{a.subjectName} <span className="muted-inline">({a.subjectCode || '—'})</span></strong><p>{a.courseName} · Semester {a.semesterNumber} · Section {a.section} · {a.academicYear}</p></div><StatusBadge value={a.isActive ? 'ACTIVE' : 'INACTIVE'}/></div>)}</div> : <EmptyState title="No classes assigned" text="Your assigned subjects and classes will appear here once the administrator assigns them."/>}
         </section>
-        <section className="panel portal-panel"><div className="panel-heading"><div><h2>Published notices</h2><p>Updates from your institution</p></div><span className="subtle-count">{notices.length}</span></div>
-          {notices.length ? <div className="compact-list">{notices.slice(0, 5).map((notice) => <div className="compact-row" key={notice.noticeId}><div><strong>{notice.title}</strong><p>{notice.publishDate || 'Recently published'}</p></div><ArrowUpRight size={15} /></div>)}</div> : <EmptyState title="No visible notices" text="Published announcements will appear here." />}
+        <section className="panel portal-panel"><div className="panel-heading"><div><h2>Published notices</h2><p>Institution announcements</p></div><span className="subtle-count">{notices.length}</span></div>
+          {notices.length ? <div className="compact-list">{notices.slice(0,5).map((n) => <div className="compact-row" key={n.noticeId}><div><strong>{n.title}</strong><p>{n.publishDate || 'Recently published'}</p></div><ArrowUpRight size={15}/></div>)}</div> : <EmptyState title="No visible notices" text="Published announcements will appear here."/>}
         </section>
-          <section className="panel portal-panel"><div className="panel-heading"><div><h2>Assigned subjects</h2><p>Faculty subject assignments</p></div></div><EmptyState title="Assignment list unavailable" text="The current backend restricts faculty-subject assignment listings to administrators. Ask an administrator to share your assignment details." /></section>
-        </div>
-        <div className="info-note">Faculty attendance entry remains available; assignment authorization is enforced by the backend.</div>
+      </div>
     </>}
   </div>;
 }
 
 function StudentDashboard() {
+  const [profile, setProfile] = useState(null);
   const [attendance, setAttendance] = useState([]);
   const [results, setResults] = useState([]);
   const [exams, setExams] = useState([]);
@@ -152,34 +178,54 @@ function StudentDashboard() {
   async function load() {
     setLoading(true); setError('');
     try {
-      const [attendanceData, resultData, examData, noticeData] = await Promise.all([
-        api.attendance.mine(), api.exams.mine(), api.exams.list(), api.notices.list(),
+      const [profileData, attendanceData, resultData, examData, noticeData] = await Promise.all([
+        api.students.me(), api.attendance.mine(), api.exams.mine(), api.exams.list(), api.notices.list(),
       ]);
-      setAttendance(listItems(attendanceData)); setResults(listItems(resultData));
+      setProfile(profileData); setAttendance(listItems(attendanceData)); setResults(listItems(resultData));
       setExams(listItems(examData)); setNotices(listItems(noticeData));
     } catch (requestError) { setError(getErrorMessage(requestError)); }
     finally { setLoading(false); }
   }
   useEffect(() => { load(); }, []);
+  const present = attendance.filter((a) => a.status === 'PRESENT' || a.status === 'LATE').length;
+  const attendanceRate = attendance.length ? Math.round((present / attendance.length) * 100) : 0;
+  const fullName = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ') || 'Student';
   return <div className="page-content">
-    <PageTitle eyebrow="Student workspace" title="Your academic overview" description="Attendance, examination results, upcoming schedules, and notices." />
+    <PageTitle eyebrow="Student workspace" title={`Welcome, ${profile?.firstName || 'Student'}`} description="Your personal academic profile, attendance, results and campus updates." />
     {loading ? <LoadingState /> : error ? <ErrorState error={error} retry={load} /> : <>
+      <section className="profile-hero panel">
+        <div className="profile-avatar"><GraduationCap size={27}/></div>
+        <div className="profile-hero-copy"><span className="eyebrow">Student profile</span><h2>{fullName}</h2><p>{profile?.courseName || 'Course not assigned'} · Section {profile?.section || '—'}</p></div>
+        <div className="profile-code"><span>ENROLLMENT NUMBER</span><strong>{profile?.enrollmentNumber || '—'}</strong></div>
+      </section>
+      <div className="profile-detail-grid">
+        <ProfileDetail icon={Mail} label="Email" value={profile?.email}/>
+        <ProfileDetail icon={Phone} label="Phone" value={profile?.phone}/>
+        <ProfileDetail icon={BookOpen} label="Course" value={profile?.courseName}/>
+        <ProfileDetail icon={UsersRound} label="Section" value={profile?.section}/>
+        <ProfileDetail icon={CalendarDays} label="Admission date" value={profile?.admissionDate}/>
+        <ProfileDetail icon={UserRound} label="Student status" value={profile?.status}/>
+      </div>
       <div className="stats-grid student-stats">
-        <StatOverview title="Attendance records" count={attendance.length} caption="Personal attendance history" icon={ClipboardCheck} />
-        <StatOverview title="Published results" count={results.length} caption="Results released for you" icon={BookOpen} />
-        <StatOverview title="Available exams" count={exams.length} caption="Institution examination list" icon={CalendarDays} />
-        <StatOverview title="Visible notices" count={notices.length} caption="Published announcements" icon={Landmark} />
+        <StatOverview title="Attendance rate" count={`${attendanceRate}%`} caption={`${present} present / late out of ${attendance.length}`} icon={ClipboardCheck}/>
+        <StatOverview title="Attendance records" count={attendance.length} caption="Personal attendance history" icon={CalendarDays}/>
+        <StatOverview title="Published results" count={results.length} caption="Results released for you" icon={BookOpen}/>
+        <StatOverview title="Available exams" count={exams.length} caption="Institution examination list" icon={Landmark}/>
       </div>
       <div className="portal-grid">
-        <section className="panel portal-panel"><div className="panel-heading"><div><h2>Recent results</h2><p>Marks returned by the examination API</p></div></div>
-          {results.length ? <div className="compact-list">{results.slice(0, 5).map((item) => <div className="compact-row" key={item.resultId}><div><strong>{item.examName}</strong><p>{item.obtainedMarks ?? '—'} / {item.maxMarks ?? '—'} marks · {item.grade ?? 'Grade pending'}</p></div><StatusBadge value={item.passed ? 'PASSED' : 'NOT_PASSED'} /></div>)}</div> : <EmptyState title="No results released" text="Your results will appear here after they are published." />}
+        <section className="panel portal-panel"><div className="panel-heading"><div><h2>Recent results</h2><p>Your published examination performance</p></div></div>
+          {results.length ? <div className="compact-list">{results.slice(0,5).map((item) => <div className="compact-row" key={item.resultId}><div><strong>{item.examName}</strong><p>{item.obtainedMarks ?? '—'} / {item.maxMarks ?? '—'} marks · {item.grade ?? 'Grade pending'}</p></div><StatusBadge value={item.passed ? 'PASSED' : 'NOT_PASSED'}/></div>)}</div> : <EmptyState title="No results released" text="Your results will appear here after they are published."/>}
         </section>
-        <section className="panel portal-panel"><div className="panel-heading"><div><h2>Attendance overview</h2><p>Your recorded attendance</p></div></div>
-          {attendance.length ? <div className="compact-list">{attendance.slice(0, 5).map((item) => <div className="compact-row" key={item.attendanceId}><div><strong>{item.subjectName || 'Subject'}</strong><p>{item.attendanceDate || '—'} · {item.facultyName || 'Faculty not listed'}</p></div><StatusBadge value={item.status} /></div>)}</div> : <EmptyState title="No attendance recorded" text="Attendance will appear when it is marked for your classes." />}
+        <section className="panel portal-panel"><div className="panel-heading"><div><h2>Recent attendance</h2><p>Your latest subject-wise attendance</p></div></div>
+          {attendance.length ? <div className="compact-list">{attendance.slice(0,5).map((item) => <div className="compact-row" key={item.attendanceId}><div><strong>{item.subjectName || 'Subject'}</strong><p>{item.attendanceDate || '—'} · {item.facultyName || 'Faculty not listed'}</p></div><StatusBadge value={item.status}/></div>)}</div> : <EmptyState title="No attendance recorded" text="Attendance will appear when faculty marks it for your classes."/>}
         </section>
       </div>
     </>}
   </div>;
+}
+
+function ProfileDetail({ icon: Icon, label, value }) {
+  return <div className="profile-detail"><span className="profile-detail-icon"><Icon size={16}/></span><div><span>{label}</span><strong>{value || 'Not provided'}</strong></div></div>;
 }
 
 function StatOverview({ title, count, caption, icon: Icon }) {

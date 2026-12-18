@@ -116,6 +116,15 @@ public class StudentService {
     }
 
     @Transactional(readOnly = true)
+    public StudentResponse getMyProfile(String email) {
+        Student student = studentRepository.findByUserEmail(email)
+                .filter(s -> !Boolean.TRUE.equals(s.getIsDeleted()))
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Student profile not found"));
+        return mapToResponse(student);
+    }
+
+    @Transactional(readOnly = true)
     public StudentResponse getStudent(Long studentId) {
         return mapToResponse(getActiveStudent(studentId));
     }

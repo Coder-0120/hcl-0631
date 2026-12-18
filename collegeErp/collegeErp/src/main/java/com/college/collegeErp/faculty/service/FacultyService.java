@@ -132,6 +132,15 @@ public class FacultyService {
         return mapToResponse(faculty);
     }
 
+    // GET THE SIGNED-IN FACULTY PROFILE
+    @Transactional(readOnly = true)
+    public FacultyResponse getMyProfile(String email) {
+        Faculty faculty = facultyRepository.findByUserEmail(email)
+                .filter(f -> !Boolean.TRUE.equals(f.getIsDeleted()))
+                .orElseThrow(() -> new IllegalArgumentException("Faculty profile not found"));
+        return mapToResponse(faculty);
+    }
+
     // GET FACULTY BY ID
     @Transactional(readOnly = true)
     public FacultyResponse getFacultyById(Long facultyId) {

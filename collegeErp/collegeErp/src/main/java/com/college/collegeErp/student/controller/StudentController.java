@@ -23,6 +23,12 @@ public class StudentController {
 
     private final StudentService studentService;
 
+    @GetMapping("/me")
+    @PreAuthorize("hasRole('STUDENT')")
+    public StudentResponse getMyProfile(org.springframework.security.core.Authentication authentication) {
+        return studentService.getMyProfile(authentication.getName());
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public StudentCreateResponse createStudent(

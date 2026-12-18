@@ -17,10 +17,11 @@ export const api = {
   dashboard: () => http.get('/dashboard/summary').then((r) => r.data),
   students: {
     ...resource('/students'),
+    me: () => http.get('/students/me').then((r) => r.data),
     byCourse: (id) => http.get(`/students/course/${id}`).then((r) => r.data),
     byStatus: (status) => http.get(`/students/status/${status}`).then((r) => r.data),
   },
-  faculty: resource('/faculty'),
+  faculty: { ...resource('/faculty'), me: () => http.get('/faculty/me').then((r) => r.data) },
   departments: resource('/departments'),
   courses: resource('/courses'),
   semesters: resource('/semesters'),

@@ -1,0 +1,48 @@
+import { useEffect, useState } from 'react';
+import { api, listItems } from '../api/services.js';
+import { getErrorMessage } from '../api/http.js';
+import { useAuth } from '../context/AuthContext.jsx';
+import { EmptyState, ErrorState, LoadingState, PageTitle, StatusBadge } from '../components/common.jsx';
+
+export function ResultsPage() {
+  const { user } = useAuth();
+  const student = user?.role === 'STUDENT';
+  const [exams, setExams] = useState([]);
+  const [selectedExam, setSelectedExam] = useState('');
+  const [results, setResults] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  async function loadMine() {
+    setLoading(true); setError('');
+    try { setResults(listItems(await api.exams.mine())); }
+    catch (requestError) { setError(getErrorMessage(requestError)); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => {
+    if (student) loadMine();
+    else {
+      api.exams.list().then((items) => setExams(listItems(items))).catch((requestError) => setError(getErrorMessage(requestError))).finally(() => setLoading(false));
+    }
+  }, [student]);
+
+  async function selectExam(id) {
+    setSelectedExam(id);
+    if (!id) { setResults([]); return; }
+    setLoading(true); setError('');
+    try { setResults(listItems(await api.exams.results(id))); }
+    catch (requestError) { setError(getErrorMessage(requestError)); }
+    finally { setLoading(false); }
+  }
+
+  return <div className="page-content">
+    <PageTitle eyebrow="Assessment & evaluation" title={student ? 'My results' : 'Results'} description={student ? 'Published examination results associated with your student account.' : 'Review results for an examination using the results API.'} />
+    {!student && <div className="panel result-selector"><label className="form-field"><span>Select an examination</span><select className="form-select" value={selectedExam} onChange={(event) => selectExam(event.target.value)}><option value="">Choose an examination…</option>{exams.map((exam) => <option key={exam.examId} value={exam.examId}>{exam.examName} · {exam.subjectName || 'Subject pending'}</option>)}</select></label><p>Results are scoped to one exam by the backend; there is no institution-wide results endpoint.</p></div>}
+    {loading ? <LoadingState label="Loading results…" /> : error ? <ErrorState error={error} retry={student ? loadMine : () => selectExam(selectedExam)} /> : results.length === 0 ? <section className="panel"><EmptyState title="No results to display" text={student ? 'Results will appear after they are entered and released.' : selectedExam ? 'No results have been saved for this examination yet.' : 'Choose an examination to review its results.'} /></section> :
+      <section className="panel data-panel">
+        <div className="result-cards">{results.map((result) => <article className="result-card" key={result.resultId}><div className="result-card-top"><span className="result-grade">{result.grade || '—'}</span><StatusBadge value={result.passed ? 'PASSED' : 'FAILED'} /></div><h2>{result.examName}</h2><p>{student ? 'Your result' : result.studentName} · {result.enrollmentNumber}</p><div className="result-score"><strong>{result.obtainedMarks ?? '—'}</strong><span> / {result.maxMarks ?? '—'} marks</span></div><div className="result-meter"><span style={{ width: `${Math.min(100, Math.max(0, result.percentage || 0))}%` }} /></div><div className="result-card-bottom"><span>Percentage</span><strong>{result.percentage ?? '—'}%</strong></div>{result.remarks && <div className="result-remarks">{result.remarks}</div>}</article>)}</div>
+      </section>}
+  </div>;
+}
+
+export default ResultsPage;

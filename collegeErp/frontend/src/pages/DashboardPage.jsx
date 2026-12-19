@@ -19,7 +19,8 @@ const cards = [
   ['totalAttendance', 'Attendance records', ClipboardCheck, 'Recorded attendance'],
 ];
 
-const palette = ['#486581', '#c5a46d', '#769789', '#a96e72'];
+const palette = ['#3977D5', '#16A085', '#E39B36', '#8B5CF6', '#E05D7A', '#0891B2'];
+const departmentPalette = ['#3977D5', '#16A085', '#E39B36', '#8B5CF6', '#E05D7A', '#0891B2'];
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -70,7 +71,10 @@ function AdminDashboard() {
   ] : [], [summary]);
 
   return <div className="page-content">
-    <PageTitle eyebrow={format(new Date(), 'EEEE, MMMM d, yyyy')} title="Institution overview" description="A clear view of academic operations across your institution." />
+    <div className="admin-dashboard-intro">
+      <div><span className="admin-dashboard-kicker">NORTHSTAR · ADMINISTRATOR CONSOLE</span><h2>Academic operations at a glance</h2><p>Monitor student strength, faculty distribution and attendance across every department.</p></div>
+      <div className="admin-dashboard-date"><CalendarDays size={16}/><span>{format(new Date(), 'EEEE, MMMM d, yyyy')}</span></div>
+    </div>
     {loading ? <div className="stats-grid">{cards.map(([, title]) => <div className="stat-card skeleton-card" key={title}><span className="skeleton-line" /><span className="skeleton-block" /></div>)}</div>
       : error ? <ErrorState error={error} retry={load} />
         : <div className="stats-grid">{cards.map(([key, title, Icon, caption]) => <article className="stat-card" key={key}>
@@ -81,11 +85,11 @@ function AdminDashboard() {
     {error ? null : loading ? <div className="dashboard-chart-grid"><div className="panel chart-panel"><LoadingState /></div><div className="panel chart-panel"><LoadingState /></div></div> : <div className="dashboard-chart-grid">
       <section className="panel chart-panel">
         <div className="panel-heading"><div><h2>Student enrollment by department</h2><p>Active student records grouped through their course department</p></div></div>
-        {departmentStudents.length ? <div className="chart-wrap"><ResponsiveContainer width="100%" height={260}><BarChart data={departmentStudents} margin={{ top: 8, right: 18, left: 6, bottom: 0 }}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke={theme === 'academic-dark' ? '#30445a' : '#e5e9ec'}/><XAxis dataKey="department" tick={{ fill: theme === 'academic-dark' ? '#a9b8c8' : '#66788a', fontSize: 10 }} axisLine={false} tickLine={false}/><YAxis allowDecimals={false} tick={{ fill: theme === 'academic-dark' ? '#a9b8c8' : '#66788a', fontSize: 11 }} axisLine={false} tickLine={false}/><Tooltip contentStyle={tooltipStyle(theme)}/><Bar dataKey="total" name="Students" fill="#486581" radius={[4,4,0,0]}/></BarChart></ResponsiveContainer></div> : <EmptyState title="No student records" text="Add students to see department enrollment."/>}
+        {departmentStudents.length ? <div className="chart-wrap"><ResponsiveContainer width="100%" height={260}><BarChart data={departmentStudents} margin={{ top: 8, right: 18, left: 6, bottom: 0 }}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke={theme === 'academic-dark' ? '#30445a' : '#e5e9ec'}/><XAxis dataKey="department" tick={{ fill: theme === 'academic-dark' ? '#a9b8c8' : '#66788a', fontSize: 10 }} axisLine={false} tickLine={false}/><YAxis allowDecimals={false} tick={{ fill: theme === 'academic-dark' ? '#a9b8c8' : '#66788a', fontSize: 11 }} axisLine={false} tickLine={false}/><Tooltip contentStyle={tooltipStyle(theme)}/><Bar dataKey="total" name="Students" radius={[6,6,0,0]}>{departmentStudents.map((item, index) => <Cell key={item.department} fill={departmentPalette[index % departmentPalette.length]} />)}</Bar></BarChart></ResponsiveContainer></div> : <EmptyState title="No student records" text="Add students to see department enrollment."/>}
       </section>
       <section className="panel chart-panel">
         <div className="panel-heading"><div><h2>Faculty distribution by department</h2><p>Faculty headcount across academic departments</p></div></div>
-        {departmentFaculty.length ? <div className="chart-wrap"><ResponsiveContainer width="100%" height={260}><BarChart data={departmentFaculty} layout="vertical" margin={{ top: 8, right: 18, left: 16, bottom: 0 }}><CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={theme === 'academic-dark' ? '#30445a' : '#e5e9ec'}/><XAxis type="number" allowDecimals={false} tick={{ fill: theme === 'academic-dark' ? '#a9b8c8' : '#66788a', fontSize: 11 }} axisLine={false} tickLine={false}/><YAxis type="category" dataKey="department" width={125} tick={{ fill: theme === 'academic-dark' ? '#a9b8c8' : '#66788a', fontSize: 10 }} axisLine={false} tickLine={false}/><Tooltip contentStyle={tooltipStyle(theme)}/><Bar dataKey="total" name="Faculty" fill="#c5a46d" radius={[0,4,4,0]}/></BarChart></ResponsiveContainer></div> : <EmptyState title="No faculty records" text="Add faculty to see department distribution."/>}
+        {departmentFaculty.length ? <div className="chart-wrap"><ResponsiveContainer width="100%" height={260}><BarChart data={departmentFaculty} layout="vertical" margin={{ top: 8, right: 18, left: 16, bottom: 0 }}><CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={theme === 'academic-dark' ? '#30445a' : '#e5e9ec'}/><XAxis type="number" allowDecimals={false} tick={{ fill: theme === 'academic-dark' ? '#a9b8c8' : '#66788a', fontSize: 11 }} axisLine={false} tickLine={false}/><YAxis type="category" dataKey="department" width={125} tick={{ fill: theme === 'academic-dark' ? '#a9b8c8' : '#66788a', fontSize: 10 }} axisLine={false} tickLine={false}/><Tooltip contentStyle={tooltipStyle(theme)}/><Bar dataKey="total" name="Faculty" radius={[0,6,6,0]}>{departmentFaculty.map((item, index) => <Cell key={item.department} fill={departmentPalette[(index + 2) % departmentPalette.length]} />)}</Bar></BarChart></ResponsiveContainer></div> : <EmptyState title="No faculty records" text="Add faculty to see department distribution."/>}
       </section>
       <section className="panel chart-panel">
         <div className="panel-heading"><div><h2>Attendance distribution</h2><p>Recorded attendance by status · all time</p></div><span className="chart-caption">Current aggregate</span></div>
@@ -124,7 +128,7 @@ function AdminDashboard() {
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={theme === 'academic-dark' ? '#30445a' : '#e5e9ec'} />
             <XAxis dataKey="name" tick={{ fill: theme === 'academic-dark' ? '#a9b8c8' : '#66788a' }} axisLine={false} tickLine={false} />
             <YAxis allowDecimals={false} tick={{ fill: theme === 'academic-dark' ? '#a9b8c8' : '#66788a', fontSize: 11 }} axisLine={false} tickLine={false} />
-            <Tooltip contentStyle={tooltipStyle(theme)} /><Legend /><Bar dataKey="Students" fill="#486581" radius={[4, 4, 0, 0]} /><Bar dataKey="Faculty" fill="#c5a46d" radius={[4, 4, 0, 0]} />
+            <Tooltip contentStyle={tooltipStyle(theme)} /><Legend /><Bar dataKey="Students" fill="#3977D5" radius={[5, 5, 0, 0]} /><Bar dataKey="Faculty" fill="#16A085" radius={[5, 5, 0, 0]} />
           </BarChart></ResponsiveContainer></div>}
       </section>
     </div>}

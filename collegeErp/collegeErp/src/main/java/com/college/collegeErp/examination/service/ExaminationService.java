@@ -5,8 +5,10 @@ import com.college.collegeErp.enrollment.enums.EnrollmentStatus;
 import com.college.collegeErp.enrollment.repository.EnrollmentRepository;
 import com.college.collegeErp.examination.dto.*;
 import com.college.collegeErp.examination.entity.Exam;
+import com.college.collegeErp.examination.entity.ExamSession;
 import com.college.collegeErp.examination.enums.ExamStatus;
 import com.college.collegeErp.examination.repository.ExamRepository;
+import com.college.collegeErp.examination.repository.ExamSessionRepository;
 import com.college.collegeErp.faculty.repository.FacultyRepository;
 import com.college.collegeErp.facultySubject.entity.FacultySubjectAssignment;
 import com.college.collegeErp.facultySubject.repository.FacultySubjectAssignmentRepository;
@@ -34,6 +36,8 @@ public class ExaminationService {
     private final EnrollmentRepository enrollmentRepository;
     private final StudentRepository studentRepository;
     private final FacultyRepository facultyRepository;
+    private final ExamSessionRepository sessionRepository;
+    private final com.college.collegeErp.semester.repository.SemesterRepository semesterRepository;
 
     private String email() {
         Authentication a = SecurityContextHolder.getContext().getAuthentication();
@@ -59,7 +63,7 @@ public class ExaminationService {
     }
     private ExamResponse examDto(Exam e) {
         var a=e.getAssignment(); var s=a.getSubject(); var f=a.getFaculty();
-        return new ExamResponse(e.getExamId(),e.getExamName(),e.getExamType(),a.getAssignmentId(),s.getSubjectId(),s.getSubjectName(),s.getSubjectCode(),f.getUser().getFirstName()+" "+f.getUser().getLastName(),a.getAcademicYear(),a.getSection(),e.getExamDate(),e.getMaxMarks(),e.getPassMarks(),e.getStatus());
+        return new ExamResponse(e.getExamId(),e.getExamName(),e.getExamType(),a.getAssignmentId(),s.getSubjectId(),s.getSubjectName(),s.getSubjectCode(),f.getUser().getFirstName()+" "+f.getUser().getLastName(),a.getAcademicYear(),a.getSection(),e.getExamDate(),e.getMaxMarks(),e.getPassMarks(),e.getStatus(),e.getSession()==null?null:e.getSession().getSessionId(),e.getSubmissionStatus());
     }
     public ExamResponse createExam(ExamRequest r) {
         requireAdmin();
@@ -68,20 +72,68 @@ public class ExaminationService {
         Exam e=Exam.builder().examName(r.examName()).examType(r.examType()).assignment(a).examDate(r.examDate()).maxMarks(r.maxMarks()).passMarks(r.passMarks()).status(ExamStatus.SCHEDULED).build();
         return examDto(examRepository.save(e));
     }
-    public List<ExamResponse> getExams() { return examRepository.findAllByOrderByExamDateDesc().stream().map(this::examDto).toList(); }
+    public List<ExamResponse> getExams() {
+        var all=examRepository.findAllByOrderByExamDateDesc();
+        if (hasRole("ROLE_FACULTY")) {
+            var faculty=facultyRepository.findByUserEmail(email()).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,"Faculty profile not found"));
+            all=all.stream().filter(e -> e.getAssignment().getFaculty().getFacultyId().equals(faculty.getFacultyId())).toList();
+        }
+        return all.stream().map(this::examDto).toList();
+    }
+
+    public java.util.Map<String,Object> createSession(ExamSessionRequest request) {
+        requireAdmin();
+        var semester = semesterRepository.findById(request.semesterId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Semester not found"));
+        var session = sessionRepository.save(ExamSession.builder().sessionName(request.sessionName()).academicYear(request.academicYear()).semester(semester).status("DRAFT").build());
+        var created = new java.util.ArrayList<ExamResponse>();
+        for (var item : request.exams()) {
+            if (item.passMarks() > item.maxMarks()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Pass marks cannot exceed maximum marks");
+            var assignment = getAssignment(item.assignmentId());
+            if (!assignment.getSubject().getSemester().getSemesterId().equals(semester.getSemesterId())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Every subject assignment must belong to the selected semester");
+            if (!assignment.getAcademicYear().equals(request.academicYear())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Every assignment must match the session academic year");
+            Exam exam = Exam.builder().examName(item.examName()).examType(com.college.collegeErp.examination.enums.ExamType.MIDTERM).assignment(assignment).examDate(item.examDate()).maxMarks(item.maxMarks()).passMarks(item.passMarks()).session(session).status(ExamStatus.SCHEDULED).submissionStatus("NOT_SUBMITTED").build();
+            created.add(examDto(examRepository.save(exam)));
+        }
+        return java.util.Map.of("sessionId",session.getSessionId(),"sessionName",session.getSessionName(),"academicYear",session.getAcademicYear(),"status",session.getStatus(),"exams",created);
+    }
+    public List<java.util.Map<String,Object>> sessions() {
+        return sessionRepository.findAllByOrderByCreatedAtDesc().stream().map(s -> java.util.Map.<String,Object>of("sessionId",s.getSessionId(),"sessionName",s.getSessionName(),"academicYear",s.getAcademicYear(),"semesterId",s.getSemester().getSemesterId(),"semesterName",s.getSemester().getSemesterName(),"status",s.getStatus(),"exams",examRepository.findAllBySessionSessionIdOrderByExamDateAsc(s.getSessionId()).stream().map(e -> java.util.Map.of("examId",e.getExamId(),"examName",e.getExamName(),"subjectName",e.getAssignment().getSubject().getSubjectName(),"facultyName",e.getAssignment().getFaculty().getUser().getFirstName()+" "+e.getAssignment().getFaculty().getUser().getLastName(),"submissionStatus",e.getSubmissionStatus(),"status",e.getStatus().name())).toList())).toList();
+    }
+    public java.util.Map<String,Object> reviewSubmission(Long examId,String decision) {
+        requireAdmin(); Exam e=getExam(examId);
+        if (!java.util.Set.of("APPROVED","RETURNED").contains(decision)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Decision must be APPROVED or RETURNED");
+        if (!"SUBMITTED".equals(e.getSubmissionStatus())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Only submitted marks can be reviewed");
+        e.setSubmissionStatus(decision); examRepository.save(e); return java.util.Map.of("examId",examId,"submissionStatus",decision);
+    }
+    public java.util.Map<String,Object> publishSession(Long sessionId) {
+        requireAdmin(); var session=sessionRepository.findById(sessionId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Session not found"));
+        var exams=examRepository.findAllBySessionSessionIdOrderByExamDateAsc(sessionId);
+        if (exams.isEmpty() || exams.stream().anyMatch(e -> !"APPROVED".equals(e.getSubmissionStatus()))) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"All subject marks must be submitted and approved before publishing");
+        exams.forEach(e -> { e.setStatus(ExamStatus.PUBLISHED); examRepository.save(e); }); session.setStatus("PUBLISHED"); sessionRepository.save(session);
+        return java.util.Map.of("sessionId",sessionId,"status","PUBLISHED","publishedExams",exams.size());
+    }
+    public java.util.Map<String,Object> submitMarks(Long examId) {
+        Exam e=getExam(examId); checkFaculty(e.getAssignment());
+        if (e.getStatus()==ExamStatus.PUBLISHED) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Published marks cannot be changed");
+        var eligible=eligibleRoster(examId);
+        var entered=resultRepository.findAllByExamExamIdOrderByStudentEnrollmentNumberAsc(examId);
+        if (eligible.isEmpty() || entered.size()!=eligible.size()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Enter marks for every eligible student before submitting");
+        e.setSubmissionStatus("SUBMITTED"); examRepository.save(e); return java.util.Map.of("examId",examId,"submissionStatus","SUBMITTED");
+    }
+
     public ExamResponse getExamById(Long id) { return examDto(getExam(id)); }
     public ExamResponse updateStatus(Long id, ExamStatus status) {
-        requireAdmin(); Exam e=getExam(id); e.setStatus(status); return examDto(examRepository.save(e));
+        requireAdmin(); Exam e=getExam(id); if (e.getSession()!=null && status==ExamStatus.PUBLISHED) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Publish the complete examination session instead of an individual subject exam"); e.setStatus(status); return examDto(examRepository.save(e));
     }
     public ExamResultResponse saveResult(Long examId, ExamResultRequest r) {
         Exam exam=getExam(examId); checkFaculty(exam.getAssignment());
         if (exam.getStatus()==ExamStatus.PUBLISHED) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Published results cannot be modified");
+        if (!admin() && "SUBMITTED".equals(exam.getSubmissionStatus())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Submitted marks are locked until Admin returns them");
         if (r.obtainedMarks()>exam.getMaxMarks()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Obtained marks cannot exceed maximum marks");
         Student student=studentRepository.findByStudentIdAndIsDeletedFalse(r.studentId()).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Student not found"));
-        Enrollment enrollment=enrollmentRepository.findFirstByStudentStudentIdAndStatusAndIsDeletedFalseOrderByCreatedAtDesc(student.getStudentId(), EnrollmentStatus.ACTIVE).orElseThrow(()->new ResponseStatusException(HttpStatus.BAD_REQUEST,"Student has no active enrollment"));
-        if (!enrollment.getSemester().getSemesterId().equals(exam.getAssignment().getSubject().getSemester().getSemesterId())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Student is not actively enrolled in this subject semester");
+        Enrollment enrollment=enrollmentRepository.findAllByStudentStudentIdAndIsDeletedFalseOrderByEnrollmentDateDesc(student.getStudentId()).stream().filter(x -> x.getSemester().getSemesterId().equals(exam.getAssignment().getSubject().getSemester().getSemesterId()) && x.getAcademicYear().equals(exam.getAssignment().getAcademicYear())).findFirst().orElseThrow(()->new ResponseStatusException(HttpStatus.BAD_REQUEST,"Student is not enrolled in this exam semester and academic year"));
         ExamResult result=resultRepository.findByExamExamIdAndStudentStudentId(examId,student.getStudentId()).orElseGet(ExamResult::new);
-        result.setExam(exam); result.setStudent(student); result.setEnrollment(enrollment); result.setObtainedMarks(r.obtainedMarks()); result.setGrade(grade(r.obtainedMarks(),exam.getMaxMarks())); result.setPassed(r.obtainedMarks()>=exam.getPassMarks()); result.setRemarks(r.remarks());
+        result.setExam(exam); result.setStudent(student); result.setEnrollment(enrollment); result.setObtainedMarks(r.obtainedMarks()); result.setGrade(grade(r.obtainedMarks(),exam.getMaxMarks())); result.setPassed(r.obtainedMarks()>=exam.getPassMarks()); result.setRemarks((r.remarks()==null || r.remarks().isBlank()) ? (r.obtainedMarks()>=exam.getPassMarks() ? "Passed the examination." : "Below the required passing marks.") : r.remarks().trim());
         return resultDto(resultRepository.save(result));
     }
     private String grade(double marks,double max) {
@@ -90,7 +142,16 @@ public class ExaminationService {
     }
     private ExamResultResponse resultDto(ExamResult r) {
         double p=r.getObtainedMarks()*100.0/r.getExam().getMaxMarks(); Student s=r.getStudent();
-        return new ExamResultResponse(r.getResultId(),r.getExam().getExamId(),r.getExam().getExamName(),s.getStudentId(),s.getUser().getFirstName()+" "+s.getUser().getLastName(),s.getEnrollmentNumber(),r.getEnrollment().getEnrollmentId(),r.getExam().getMaxMarks(),r.getObtainedMarks(),Math.round(p*100.0)/100.0,r.getGrade(),r.getPassed(),r.getRemarks());
+        return new ExamResultResponse(r.getResultId(),r.getExam().getExamId(),r.getExam().getExamName(),s.getStudentId(),s.getUser().getFirstName()+" "+s.getUser().getLastName(),s.getEnrollmentNumber(),r.getEnrollment().getEnrollmentId(),r.getExam().getMaxMarks(),r.getObtainedMarks(),Math.round(p*100.0)/100.0,r.getGrade(),r.getPassed(),r.getRemarks(),r.getExam().getSession()==null?null:r.getExam().getSession().getSessionId(),r.getExam().getSession()==null?null:r.getExam().getSession().getSessionName(),r.getExam().getAssignment().getSubject().getSubjectName());
+    }
+    public List<java.util.Map<String,Object>> eligibleRoster(Long examId) {
+        Exam exam=getExam(examId); checkFaculty(exam.getAssignment());
+        Long semesterId=exam.getAssignment().getSubject().getSemester().getSemesterId(); String year=exam.getAssignment().getAcademicYear();
+        return enrollmentRepository.findAllByStatusAndIsDeletedFalse(EnrollmentStatus.ACTIVE).stream()
+            .filter(en -> en.getSemester().getSemesterId().equals(semesterId) && en.getAcademicYear().equals(year))
+            .map(en -> en.getStudent()).filter(st -> Boolean.FALSE.equals(st.getIsDeleted()))
+            .distinct().map(st -> java.util.Map.<String,Object>of("studentId",st.getStudentId(),"studentName",st.getUser().getFirstName()+" "+st.getUser().getLastName(),"enrollmentNumber",st.getEnrollmentNumber()))
+            .toList();
     }
     public List<ExamResultResponse> getExamResults(Long examId) {
         Exam exam=getExam(examId); checkFaculty(exam.getAssignment());

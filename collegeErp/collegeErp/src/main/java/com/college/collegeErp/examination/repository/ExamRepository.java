@@ -7,4 +7,5 @@ import java.util.List;
 public interface ExamRepository extends JpaRepository<Exam, Long> {
     List<Exam> findAllByOrderByExamDateDesc();
     List<Exam> findAllByAssignmentAssignmentIdOrderByExamDateDesc(Long assignmentId);
+    List<Exam> findAllBySessionSessionIdOrderByExamDateAsc(Long sessionId);
 }

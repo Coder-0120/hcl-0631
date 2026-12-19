@@ -28,6 +28,9 @@ public class Exam {
     @Column(nullable = false) private Double maxMarks;
     @Column(nullable = false) private Double passMarks;
 
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "session_id") private ExamSession session;
+    @Column(nullable = false, length = 20) @Builder.Default private String submissionStatus = "NOT_SUBMITTED";
+
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20)
     @Builder.Default private ExamStatus status = ExamStatus.SCHEDULED;
 

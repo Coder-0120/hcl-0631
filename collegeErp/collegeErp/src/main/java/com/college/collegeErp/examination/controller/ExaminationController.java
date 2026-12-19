@@ -15,6 +15,17 @@ import java.util.List;
 @SecurityRequirement(name = "bearerAuth")
 public class ExaminationController {
     private final ExaminationService service;
+
+    @PostMapping("/sessions") @PreAuthorize("hasRole('ADMIN')")
+    public java.util.Map<String,Object> createSession(@Valid @RequestBody ExamSessionRequest request) { return service.createSession(request); }
+    @GetMapping("/sessions") @PreAuthorize("hasAnyRole('ADMIN','FACULTY','STUDENT')")
+    public List<java.util.Map<String,Object>> sessions() { return service.sessions(); }
+    @PostMapping("/{examId}/submit") @PreAuthorize("hasRole('FACULTY')")
+    public java.util.Map<String,Object> submit(@PathVariable Long examId) { return service.submitMarks(examId); }
+    @PatchMapping("/{examId}/review") @PreAuthorize("hasRole('ADMIN')")
+    public java.util.Map<String,Object> review(@PathVariable Long examId,@RequestParam String decision) { return service.reviewSubmission(examId,decision); }
+    @PostMapping("/sessions/{sessionId}/publish") @PreAuthorize("hasRole('ADMIN')")
+    public java.util.Map<String,Object> publish(@PathVariable Long sessionId) { return service.publishSession(sessionId); }
     @PostMapping @PreAuthorize("hasRole('ADMIN')")
     public ExamResponse create(@Valid @RequestBody ExamRequest request) { return service.createExam(request); }
 
@@ -29,6 +40,9 @@ public class ExaminationController {
 
     @PostMapping("/{examId}/results") @PreAuthorize("hasAnyRole('ADMIN','FACULTY')")
     public ExamResultResponse saveResult(@PathVariable Long examId,@Valid @RequestBody ExamResultRequest request) { return service.saveResult(examId,request); }
+
+    @GetMapping("/{examId}/roster") @PreAuthorize("hasAnyRole('ADMIN','FACULTY')")
+    public List<java.util.Map<String,Object>> roster(@PathVariable Long examId) { return service.eligibleRoster(examId); }
 
     @GetMapping("/{examId}/results") @PreAuthorize("hasAnyRole('ADMIN','FACULTY')")
     public List<ExamResultResponse> results(@PathVariable Long examId) { return service.getExamResults(examId); }

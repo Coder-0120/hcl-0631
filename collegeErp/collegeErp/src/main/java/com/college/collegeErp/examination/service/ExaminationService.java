@@ -64,7 +64,7 @@ public class ExaminationService {
     }
     private ExamResponse examDto(Exam e) {
         var a=e.getAssignment(); var s=a.getSubject(); var f=a.getFaculty();
-        return new ExamResponse(e.getExamId(),e.getExamName(),e.getExamType(),a.getAssignmentId(),s.getSubjectId(),s.getSubjectName(),s.getSubjectCode(),f.getUser().getFirstName()+" "+f.getUser().getLastName(),a.getAcademicYear(),a.getSection(),e.getExamDate(),e.getMaxMarks(),e.getPassMarks(),e.getStatus(),e.getSession()==null?null:e.getSession().getSessionId(),e.getSubmissionStatus());
+        return new ExamResponse(e.getExamId(),e.getExamName(),e.getExamType(),a.getAssignmentId(),s.getSubjectId(),s.getSubjectName(),s.getSubjectCode(),f.getUser().getFirstName()+" "+f.getUser().getLastName(),a.getAcademicYear(),a.getSection(),e.getExamDate(),e.getMaxMarks(),e.getPassMarks(),e.getStatus(),e.getSession()==null?null:e.getSession().getSessionId(),e.getSubmissionStatus(),a.getFaculty().getDepartment().getDepartmentName(),s.getCourse().getCourseName(),s.getSemester().getSemesterName());
     }
     public ExamResponse createExam(ExamRequest r) {
         requireAdmin();
@@ -78,9 +78,9 @@ public class ExaminationService {
         if (hasRole("ROLE_FACULTY")) {
             var faculty=facultyRepository.findByUserEmail(email()).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,"Faculty profile not found"));
             all=all.stream().filter(e -> e.getAssignment().getFaculty().getFacultyId().equals(faculty.getFacultyId())).toList();
-        } else if (hasRole("ROLE_STUDENT")) {
-            all=all.stream().filter(e -> e.getStatus()==ExamStatus.PUBLISHED).toList();
         }
+        // Students may view the examination schedule and publication status, but marks remain
+        // protected by myResults(), which only returns results for PUBLISHED exams.
         return all.stream().map(this::examDto).toList();
     }
 
@@ -104,19 +104,28 @@ public class ExaminationService {
         }
         return java.util.Map.of("sessionId",session.getSessionId(),"sessionName",session.getSessionName(),"academicYear",session.getAcademicYear(),"status",session.getStatus(),"exams",created);
     }
+    private java.util.Map<String,Object> row(Object... values) {
+        if (values.length % 2 != 0) throw new IllegalArgumentException("Map values must be key/value pairs");
+        java.util.Map<String,Object> result = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < values.length; i += 2) {
+            result.put(String.valueOf(values[i]), values[i + 1]);
+        }
+        return result;
+    }
+
     public List<java.util.Map<String,Object>> sessions() {
         Long facultyId = null;
         if (hasRole("ROLE_FACULTY")) facultyId = facultyRepository.findByUserEmail(email()).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,"Faculty profile not found")).getFacultyId();
         final Long visibleFacultyId = facultyId;
         final boolean studentView = hasRole("ROLE_STUDENT");
         return sessionRepository.findAllByOrderByCreatedAtDesc().stream().map(s -> {
-            var rows = (studentView ? java.util.stream.Stream.<Exam>empty() : examRepository.findAllBySessionSessionIdOrderByExamDateAsc(s.getSessionId()).stream())
+            List<java.util.Map<String,Object>> rows = (studentView ? java.util.stream.Stream.<Exam>empty() : examRepository.findAllBySessionSessionIdOrderByExamDateAsc(s.getSessionId()).stream())
                 .filter(e -> visibleFacultyId == null || e.getAssignment().getFaculty().getFacultyId().equals(visibleFacultyId)).map(e -> {
                     int eligible = eligibleRoster(e.getExamId()).size();
                     int entered = resultRepository.findAllByExamExamIdOrderByStudentEnrollmentNumberAsc(e.getExamId()).size();
-                    return java.util.Map.<String,Object>of("examId",e.getExamId(),"examName",e.getExamName(),"subjectName",e.getAssignment().getSubject().getSubjectName(),"facultyName",e.getAssignment().getFaculty().getUser().getFirstName()+" "+e.getAssignment().getFaculty().getUser().getLastName(),"submissionStatus",e.getSubmissionStatus(),"status",e.getStatus().name(),"studentCount",eligible,"submittedCount",entered);
+                    return row("examId",e.getExamId(),"examName",e.getExamName(),"subjectName",e.getAssignment().getSubject().getSubjectName(),"facultyName",e.getAssignment().getFaculty().getUser().getFirstName()+" "+e.getAssignment().getFaculty().getUser().getLastName(),"submissionStatus",e.getSubmissionStatus(),"status",e.getStatus().name(),"examDate",e.getExamDate(),"maxMarks",e.getMaxMarks(),"passMarks",e.getPassMarks(),"studentCount",eligible,"submittedCount",entered);
                 }).toList();
-            return java.util.Map.<String,Object>of("sessionId",s.getSessionId(),"sessionName",s.getSessionName(),"academicYear",s.getAcademicYear(),"semesterId",s.getSemester().getSemesterId(),"semesterName",s.getSemester().getSemesterName(),"status",s.getStatus(),"exams",rows);
+            return row("sessionId",s.getSessionId(),"sessionName",s.getSessionName(),"academicYear",s.getAcademicYear(),"semesterId",s.getSemester().getSemesterId(),"semesterName",s.getSemester().getSemesterName(),"courseId",s.getSemester().getCourse().getCourseId(),"courseName",s.getSemester().getCourse().getCourseName(),"departmentId",s.getSemester().getCourse().getDepartment().getDepartmentId(),"departmentName",s.getSemester().getCourse().getDepartment().getDepartmentName(),"status",s.getStatus(),"examDate",rows.stream().map(x -> x.get("examDate")).filter(java.util.Objects::nonNull).min(java.util.Comparator.comparing(Object::toString)).orElse("—"),"exams",rows);
         }).filter(s -> studentView ? "PUBLISHED".equals(s.get("status")) : admin() || !((List<?>)s.get("exams")).isEmpty()).toList();
     }
     public java.util.Map<String,Object> reviewSubmission(Long examId,String decision) {
@@ -162,7 +171,7 @@ public class ExaminationService {
     }
     private ExamResultResponse resultDto(ExamResult r) {
         double p=r.getObtainedMarks()*100.0/r.getExam().getMaxMarks(); Student s=r.getStudent();
-        return new ExamResultResponse(r.getResultId(),r.getExam().getExamId(),r.getExam().getExamName(),s.getStudentId(),s.getUser().getFirstName()+" "+s.getUser().getLastName(),s.getEnrollmentNumber(),r.getEnrollment().getEnrollmentId(),r.getExam().getMaxMarks(),r.getObtainedMarks(),Math.round(p*100.0)/100.0,r.getGrade(),r.getPassed(),r.getRemarks(),r.getExam().getSession()==null?null:r.getExam().getSession().getSessionId(),r.getExam().getSession()==null?null:r.getExam().getSession().getSessionName(),r.getExam().getAssignment().getSubject().getSubjectName());
+        return new ExamResultResponse(r.getResultId(),r.getExam().getExamId(),r.getExam().getExamName(),s.getStudentId(),s.getUser().getFirstName()+" "+s.getUser().getLastName(),s.getEnrollmentNumber(),r.getEnrollment().getEnrollmentId(),r.getExam().getMaxMarks(),r.getObtainedMarks(),Math.round(p*100.0)/100.0,r.getGrade(),r.getPassed(),r.getRemarks(),r.getExam().getSession()==null?null:r.getExam().getSession().getSessionId(),r.getExam().getSession()==null?null:r.getExam().getSession().getSessionName(),r.getExam().getAssignment().getSubject().getSubjectName(),r.getExam().getAssignment().getFaculty().getDepartment().getDepartmentName(),r.getExam().getAssignment().getSubject().getCourse().getCourseName());
     }
     public List<java.util.Map<String,Object>> eligibleRoster(Long examId) {
         Exam exam=getExam(examId); checkFaculty(exam.getAssignment());

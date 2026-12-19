@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { ArrowUpRight, BookOpen, CalendarDays, ClipboardCheck, GraduationCap, Landmark, UsersRound, Mail, Phone, Briefcase, BookOpenCheck, Building2, UserRound } from 'lucide-react';
+import { ArrowUpRight, BookOpen, CalendarDays, ClipboardCheck, GraduationCap, Landmark, UsersRound, Mail, Phone, Briefcase, BookOpenCheck, Building2, UserRound, Award } from 'lucide-react';
 import { useReducedMotion } from 'framer-motion';
 import { format } from 'date-fns';
 import { api, listItems } from '../api/services.js';
@@ -17,6 +17,7 @@ const cards = [
   ['totalSubjects', 'Subjects', ClipboardCheck, 'Subjects configured'],
   ['totalEnrollments', 'Enrollments', CalendarDays, 'Academic registrations'],
   ['totalAttendance', 'Attendance records', ClipboardCheck, 'Recorded attendance'],
+  ['averageAttendanceRate', 'Average attendance', Award, 'Present and late records'],
 ];
 
 const palette = ['#3977D5', '#16A085', '#E39B36', '#8B5CF6', '#E05D7A', '#0891B2'];
@@ -35,13 +36,15 @@ function AdminDashboard() {
   const [summary, setSummary] = useState(null);
   const [departmentStudents, setDepartmentStudents] = useState([]);
   const [departmentFaculty, setDepartmentFaculty] = useState([]);
+  const [departmentPerformance, setDepartmentPerformance] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   async function load() {
     setLoading(true); setError('');
     try {
-      const [summaryData, studentData, facultyData, courseData] = await Promise.all([api.dashboard(), api.students.list({ page: 0, size: 500 }), api.faculty.list({ page: 0, size: 500 }), api.courses.list({ page: 0, size: 100 })]);
-      setSummary(summaryData);
+      const [summaryData, studentData, facultyData, courseData, sessionData] = await Promise.all([api.dashboard(), api.students.list({ page: 0, size: 500 }), api.faculty.list({ page: 0, size: 500 }), api.courses.list({ page: 0, size: 100 }), api.exams.sessions().catch(() => [])]);
+      const attendanceTotal = Number(summaryData.presentCount||0)+Number(summaryData.absentCount||0)+Number(summaryData.lateCount||0)+Number(summaryData.leaveCount||0);
+      setSummary({...summaryData, averageAttendanceRate: attendanceTotal ? Math.round((Number(summaryData.presentCount||0)+Number(summaryData.lateCount||0))*100/attendanceTotal) : 0});
       const courses = listItems(courseData);
       const courseDepartment = new Map(courses.map((c) => [String(c.courseId), c.departmentName || 'Unassigned']));
       const studentsByDepartment = new Map();
@@ -50,6 +53,11 @@ function AdminDashboard() {
       listItems(facultyData).filter((f) => f.status === 'ACTIVE').forEach((f) => { const name = f.departmentName || 'Unassigned'; facultyByDepartment.set(name, (facultyByDepartment.get(name) || 0) + 1); });
       setDepartmentStudents([...studentsByDepartment].map(([department, total]) => ({ department, total })));
       setDepartmentFaculty([...facultyByDepartment].map(([department, total]) => ({ department, total })));
+      const sessions = listItems(sessionData);
+      const examGroups = await Promise.all(sessions.flatMap(session => (session.exams||[]).filter(exam => session.status === 'PUBLISHED' || exam.submissionStatus === 'APPROVED').map(async exam => ({ department: session.departmentName || 'Unassigned', rows: listItems(await api.exams.results(exam.examId).catch(() => [])) }))));
+      const performance = new Map();
+      examGroups.forEach(group => group.rows.forEach(row => { const item=performance.get(group.department)||{department:group.department,total:0,count:0}; item.total += Number(row.percentage||0); item.count += 1; performance.set(group.department,item); }));
+      setDepartmentPerformance([...performance.values()].map(x=>({department:x.department,average:Number((x.total/x.count).toFixed(1))}))); 
     }
     catch (requestError) { setError(getErrorMessage(requestError)); }
     finally { setLoading(false); }
@@ -72,7 +80,7 @@ function AdminDashboard() {
 
   return <div className="page-content">
     <div className="admin-dashboard-intro">
-      <div><span className="admin-dashboard-kicker">NORTHSTAR · ADMINISTRATOR CONSOLE</span><h2>Academic operations at a glance</h2><p>Monitor student strength, faculty distribution and attendance across every department.</p></div>
+      <div><span className="admin-dashboard-kicker">ADMINISTRATOR CONSOLE</span><h2>Academic operations at a glance</h2><p>Monitor student strength, faculty distribution and attendance across every department.</p></div>
       <div className="admin-dashboard-date"><CalendarDays size={16}/><span>{format(new Date(), 'EEEE, MMMM d, yyyy')}</span></div>
     </div>
     {loading ? <div className="stats-grid">{cards.map(([, title]) => <div className="stat-card skeleton-card" key={title}><span className="skeleton-line" /><span className="skeleton-block" /></div>)}</div>
@@ -120,6 +128,10 @@ function AdminDashboard() {
             <YAxis allowDecimals={false} tick={{ fill: theme === 'academic-dark' ? '#a9b8c8' : '#66788a', fontSize: 11 }} axisLine={false} tickLine={false} />
             <Tooltip contentStyle={tooltipStyle(theme)} /><Bar dataKey="total" name="Records" radius={[4, 4, 0, 0]}>{institutional.map((item, index) => <Cell key={item.name} fill={palette[index % palette.length]} />)}</Bar>
           </BarChart></ResponsiveContainer></div>}
+      </section>
+      <section className="panel chart-panel">
+        <div className="panel-heading"><div><h2>Average examination performance by department</h2><p>Average percentage from recorded examination results</p></div></div>
+        {departmentPerformance.length ? <div className="chart-wrap"><ResponsiveContainer width="100%" height={260}><BarChart data={departmentPerformance} margin={{top:8,right:18,left:4,bottom:0}}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke={theme === 'academic-dark' ? '#30445a' : '#e5e9ec'}/><XAxis dataKey="department" tick={{fill:theme === 'academic-dark'?'#a9b8c8':'#66788a',fontSize:10}}/><YAxis domain={[0,100]} tickFormatter={v=>`${v}%`}/><Tooltip contentStyle={tooltipStyle(theme)} formatter={v=>`${v}%`}/><Bar dataKey="average" name="Average performance" fill="#8B5CF6" radius={[6,6,0,0]}/></BarChart></ResponsiveContainer></div> : <EmptyState title="No examination performance yet" text="Department comparison will appear after faculty submits marks and Admin approves them."/>}
       </section>
       <section className="panel chart-panel student-faculty-chart">
         <div className="panel-heading"><div><h2>Student & faculty comparison</h2><p>Current people records</p></div></div>
@@ -252,6 +264,9 @@ function StudentDashboard() {
       <div className="dashboard-chart-grid mb-3"><section className="panel chart-panel"><div className="panel-heading"><div><h2>My attendance distribution</h2><p>Present, absent, late and leave records</p></div></div>
         {attendance.length ? <div className="chart-wrap"><ResponsiveContainer width="100%" height={230}><PieChart><Pie data={['PRESENT','ABSENT','LATE','LEAVE'].map((status, i) => ({ name: status[0] + status.slice(1).toLowerCase(), value: attendance.filter((a) => a.status === status).length, color: ['#769789','#a96e72','#c5a46d','#7895b5'][i] })).filter((x) => x.value)} dataKey="value" nameKey="name" innerRadius={56} outerRadius={84} paddingAngle={3}>{['PRESENT','ABSENT','LATE','LEAVE'].map((status, i) => ({name: status, color: ['#769789','#a96e72','#c5a46d','#7895b5'][i]})).filter((x) => attendance.some((a) => a.status === x.name)).map((x) => <Cell key={x.name} fill={x.color}/>)}</Pie><Tooltip/><Legend/></PieChart></ResponsiveContainer></div> : <EmptyState title="No attendance yet" text="Your attendance chart will appear after records are added."/>}
       </section></div>
+      <section className="panel chart-panel mb-3"><div className="panel-heading"><div><h2>Examination performance</h2><p>Your published subject-wise percentage</p></div></div>
+        {results.length ? <div className="chart-wrap"><ResponsiveContainer width="100%" height={250}><BarChart data={[...results].reverse().map(r=>({subject:r.subjectName||r.examName,percentage:Number(r.percentage||0)}))}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="subject" tick={{fontSize:10}}/><YAxis domain={[0,100]} tickFormatter={v=>`${v}%`}/><Tooltip formatter={v=>`${v}%`}/><Bar dataKey="percentage" name="Percentage" fill="#3977D5" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer></div> : <EmptyState title="No published performance yet" text="Your performance chart will appear after results are published."/>}
+      </section>
       <div className="portal-grid">
         <section className="panel portal-panel"><div className="panel-heading"><div><h2>Recent results</h2><p>Your published examination performance</p></div></div>
           {results.length ? <div className="compact-list">{results.slice(0,5).map((item) => <div className="compact-row" key={item.resultId}><div><strong>{item.examName}</strong><p>{item.obtainedMarks ?? '—'} / {item.maxMarks ?? '—'} marks · {item.grade ?? 'Grade pending'}</p></div><StatusBadge value={item.passed ? 'PASSED' : 'NOT_PASSED'}/></div>)}</div> : <EmptyState title="No results released" text="Your results will appear here after they are published."/>}

@@ -38,6 +38,7 @@ public class ExaminationService {
     private final FacultyRepository facultyRepository;
     private final ExamSessionRepository sessionRepository;
     private final com.college.collegeErp.semester.repository.SemesterRepository semesterRepository;
+    private final com.college.collegeErp.subject.repository.SubjectRepository subjectRepository;
 
     private String email() {
         Authentication a = SecurityContextHolder.getContext().getAuthentication();
@@ -77,6 +78,8 @@ public class ExaminationService {
         if (hasRole("ROLE_FACULTY")) {
             var faculty=facultyRepository.findByUserEmail(email()).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,"Faculty profile not found"));
             all=all.stream().filter(e -> e.getAssignment().getFaculty().getFacultyId().equals(faculty.getFacultyId())).toList();
+        } else if (hasRole("ROLE_STUDENT")) {
+            all=all.stream().filter(e -> e.getStatus()==ExamStatus.PUBLISHED).toList();
         }
         return all.stream().map(this::examDto).toList();
     }
@@ -84,6 +87,11 @@ public class ExaminationService {
     public java.util.Map<String,Object> createSession(ExamSessionRequest request) {
         requireAdmin();
         var semester = semesterRepository.findById(request.semesterId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Semester not found"));
+        var requiredSubjects = subjectRepository.findAllBySemesterSemesterIdAndIsDeletedFalseAndIsActiveTrue(semester.getSemesterId());
+        if (requiredSubjects.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"No active subjects are configured for this semester");
+        var submittedSubjectIds = request.exams().stream().map(x -> getAssignment(x.assignmentId()).getSubject().getSubjectId()).collect(java.util.stream.Collectors.toSet());
+        var missingSubjects = requiredSubjects.stream().filter(x -> !submittedSubjectIds.contains(x.getSubjectId())).map(x -> x.getSubjectName()).toList();
+        if (!missingSubjects.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Assign faculty to every semester subject before creating the session. Missing: " + String.join(", ",missingSubjects));
         var session = sessionRepository.save(ExamSession.builder().sessionName(request.sessionName()).academicYear(request.academicYear()).semester(semester).status("DRAFT").build());
         var created = new java.util.ArrayList<ExamResponse>();
         for (var item : request.exams()) {
@@ -97,7 +105,19 @@ public class ExaminationService {
         return java.util.Map.of("sessionId",session.getSessionId(),"sessionName",session.getSessionName(),"academicYear",session.getAcademicYear(),"status",session.getStatus(),"exams",created);
     }
     public List<java.util.Map<String,Object>> sessions() {
-        return sessionRepository.findAllByOrderByCreatedAtDesc().stream().map(s -> java.util.Map.<String,Object>of("sessionId",s.getSessionId(),"sessionName",s.getSessionName(),"academicYear",s.getAcademicYear(),"semesterId",s.getSemester().getSemesterId(),"semesterName",s.getSemester().getSemesterName(),"status",s.getStatus(),"exams",examRepository.findAllBySessionSessionIdOrderByExamDateAsc(s.getSessionId()).stream().map(e -> java.util.Map.of("examId",e.getExamId(),"examName",e.getExamName(),"subjectName",e.getAssignment().getSubject().getSubjectName(),"facultyName",e.getAssignment().getFaculty().getUser().getFirstName()+" "+e.getAssignment().getFaculty().getUser().getLastName(),"submissionStatus",e.getSubmissionStatus(),"status",e.getStatus().name())).toList())).toList();
+        Long facultyId = null;
+        if (hasRole("ROLE_FACULTY")) facultyId = facultyRepository.findByUserEmail(email()).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,"Faculty profile not found")).getFacultyId();
+        final Long visibleFacultyId = facultyId;
+        final boolean studentView = hasRole("ROLE_STUDENT");
+        return sessionRepository.findAllByOrderByCreatedAtDesc().stream().map(s -> {
+            var rows = (studentView ? java.util.stream.Stream.<Exam>empty() : examRepository.findAllBySessionSessionIdOrderByExamDateAsc(s.getSessionId()).stream())
+                .filter(e -> visibleFacultyId == null || e.getAssignment().getFaculty().getFacultyId().equals(visibleFacultyId)).map(e -> {
+                    int eligible = eligibleRoster(e.getExamId()).size();
+                    int entered = resultRepository.findAllByExamExamIdOrderByStudentEnrollmentNumberAsc(e.getExamId()).size();
+                    return java.util.Map.<String,Object>of("examId",e.getExamId(),"examName",e.getExamName(),"subjectName",e.getAssignment().getSubject().getSubjectName(),"facultyName",e.getAssignment().getFaculty().getUser().getFirstName()+" "+e.getAssignment().getFaculty().getUser().getLastName(),"submissionStatus",e.getSubmissionStatus(),"status",e.getStatus().name(),"studentCount",eligible,"submittedCount",entered);
+                }).toList();
+            return java.util.Map.<String,Object>of("sessionId",s.getSessionId(),"sessionName",s.getSessionName(),"academicYear",s.getAcademicYear(),"semesterId",s.getSemester().getSemesterId(),"semesterName",s.getSemester().getSemesterName(),"status",s.getStatus(),"exams",rows);
+        }).filter(s -> studentView ? "PUBLISHED".equals(s.get("status")) : admin() || !((List<?>)s.get("exams")).isEmpty()).toList();
     }
     public java.util.Map<String,Object> reviewSubmission(Long examId,String decision) {
         requireAdmin(); Exam e=getExam(examId);

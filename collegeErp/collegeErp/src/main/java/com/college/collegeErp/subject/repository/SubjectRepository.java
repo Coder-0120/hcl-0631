@@ -12,6 +12,8 @@ import java.util.Optional;
 
 public interface SubjectRepository extends JpaRepository<Subject, Long> {
 
+    java.util.List<Subject> findAllBySemesterSemesterIdAndIsDeletedFalseAndIsActiveTrue(Long semesterId);
+
     Optional<Subject> findBySubjectIdAndIsDeletedFalse(Long subjectId);
 
     boolean existsByCourseCourseIdAndSubjectCodeIgnoreCaseAndIsDeletedFalse(

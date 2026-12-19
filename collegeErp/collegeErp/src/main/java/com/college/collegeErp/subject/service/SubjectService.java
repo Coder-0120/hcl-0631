@@ -249,6 +249,7 @@ public class SubjectService {
                 subject.getIsActive(),
                 course.getCourseId(),
                 course.getCourseName(),
+                course.getDepartment().getDepartmentId(),
                 semester.getSemesterId(),
                 semester.getSemesterNumber(),
                 semester.getSemesterName(),

@@ -24,6 +24,8 @@ public record SubjectResponse(
 
         String courseName,
 
+        Long departmentId,
+
         Long semesterId,
 
         Integer semesterNumber,

@@ -48,7 +48,6 @@ function ApplicationRoutes() {
         <Route path="courses" element={<ResourcePage config={resourceDefinitions.courses} />} />
         <Route path="semesters" element={<ResourcePage config={resourceDefinitions.semesters} />} />
         <Route path="subjects" element={<ResourcePage config={resourceDefinitions.subjects} />} />
-        <Route path="enrollments" element={<EnrollmentPage />} />
         <Route path="assignments" element={<ResourcePage config={resourceDefinitions.assignments} />} />
       </Route>
       <Route path="attendance" element={<AttendancePage />} />

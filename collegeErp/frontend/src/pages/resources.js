@@ -14,6 +14,7 @@ export const resourceDefinitions = {
       { name: 'guardianName', label: 'Guardian name', required: true }, { name: 'guardianPhone', label: 'Guardian phone', required: true },
       { name: 'guardianEmail', label: 'Guardian email', type: 'email' }, { name: 'guardianRelation', label: 'Guardian relation', required: true },
       { name: 'courseId', label: 'Course', type: 'select', source: 'courses', valueKey: 'courseId', labelKey: 'courseName', required: true },
+      { name: 'semesterId', label: 'Admission semester (defaults to Semester 1)', type: 'select', source: 'semesters', valueKey: 'semesterId', labelKey: 'semesterName', dependsOn: 'courseId', filterKey: 'courseId' },
       { name: 'section', label: 'Section', placeholder: 'A (default)', defaultValue: 'A' },
     ],
     editFields: [
@@ -69,7 +70,7 @@ export const resourceDefinitions = {
   },
   semesters: {
     title: 'Semesters', description: 'Semesters are generated automatically when a course is created. Edit them here if needed.',
-    apiKey: 'semesters', idField: 'semesterId', columns: [['courseName', 'Course'], ['semesterNumber', 'Number'], ['semesterName', 'Semester'], ['description', 'Description'], ['isActive', 'Status']],
+    apiKey: 'semesters', idField: 'semesterId', hideCreate: true, columns: [['courseName', 'Course'], ['semesterNumber', 'Number'], ['semesterName', 'Semester'], ['enrolledStudentCount', 'Enrolled students'], ['description', 'Description'], ['isActive', 'Status']],
     fields: [{ name: 'semesterNumber', label: 'Semester number', type: 'number', min: 1, max: 20, required: true }, { name: 'semesterName', label: 'Semester name', required: true }, { name: 'description', label: 'Description', type: 'textarea' }, { name: 'courseId', label: 'Course', type: 'select', source: 'courses', valueKey: 'courseId', labelKey: 'courseName', required: true }],
     editFields: ['semesterNumber', 'semesterName', 'description', 'isActive', 'courseId'],
     filters: [
@@ -85,7 +86,7 @@ export const resourceDefinitions = {
       { name: 'description', label: 'Description', type: 'textarea' }, { name: 'credits', label: 'Credits', type: 'number', min: 1, max: 20, required: true },
       { name: 'subjectType', label: 'Subject type', type: 'select', options: ['THEORY', 'PRACTICAL', 'PROJECT', 'ELECTIVE', 'LAB'], required: true },
       { name: 'courseId', label: 'Course', type: 'select', source: 'courses', valueKey: 'courseId', labelKey: 'courseName', required: true },
-      { name: 'semesterId', label: 'Semester', type: 'select', source: 'semesters', valueKey: 'semesterId', labelKey: 'semesterName', required: true },
+      { name: 'semesterId', label: 'Semester', type: 'select', source: 'semesters', valueKey: 'semesterId', labelKey: 'semesterName', dependsOn: 'courseId', filterKey: 'courseId', required: true },
     ],
     editFields: ['subjectName', 'subjectCode', 'description', 'credits', 'subjectType', 'isActive', 'courseId', 'semesterId'],
     filters: [
@@ -97,11 +98,11 @@ export const resourceDefinitions = {
   },
   enrollments: {
     title: 'Enrollments', description: 'Track student progression and manage academic-year enrollment.',
-    apiKey: 'enrollments', idField: 'enrollmentId', createLabel: 'Create enrollment',
+    apiKey: 'enrollments', idField: 'enrollmentId', hideCreate: true,
     columns: [['enrollmentNumber', 'Enrollment no.'], ['studentName', 'Student'], ['courseName', 'Course'], ['semesterName', 'Semester'], ['academicYear', 'Academic year'], ['enrollmentDate', 'Enrollment date'], ['status', 'Status']],
     fields: [
       { name: 'studentId', label: 'Student', type: 'select', source: 'students', valueKey: 'studentId', labelKey: 'fullName', required: true },
-      { name: 'semesterId', label: 'Semester', type: 'select', source: 'semesters', valueKey: 'semesterId', labelKey: 'semesterName', required: true },
+      { name: 'semesterId', label: 'Semester', type: 'select', source: 'semesters', valueKey: 'semesterId', labelKey: 'semesterName', dependsOn: 'courseId', filterKey: 'courseId', required: true },
       { name: 'academicYear', label: 'Academic year (YYYY-YYYY)', placeholder: '2026-2027', pattern: '\\d{4}-\\d{4}', required: true },
       { name: 'enrollmentDate', label: 'Enrollment date', type: 'date', required: true },
     ],
@@ -113,8 +114,9 @@ export const resourceDefinitions = {
     apiKey: 'assignments', idField: 'assignmentId',
     columns: [['employeeCode', 'Faculty ID'], ['facultyName', 'Faculty'], ['subjectCode', 'Subject code'], ['subjectName', 'Subject'], ['courseName', 'Course'], ['semesterNumber', 'Semester'], ['academicYear', 'Academic year'], ['section', 'Section']],
     fields: [
-      { name: 'facultyId', label: 'Faculty', type: 'select', source: 'faculty', valueKey: 'facultyId', labelKey: 'fullName', required: true },
-      { name: 'subjectId', label: 'Subject', type: 'select', source: 'subjects', valueKey: 'subjectId', labelKey: 'subjectName', required: true },
+      { name: 'departmentId', label: 'Department', type: 'select', source: 'departments', valueKey: 'departmentId', labelKey: 'departmentName', required: true },
+      { name: 'facultyId', label: 'Faculty member', type: 'select', source: 'faculty', valueKey: 'facultyId', labelKey: 'fullName', dependsOn: 'departmentId', filterKey: 'departmentId', required: true },
+      { name: 'subjectId', label: 'Subject', type: 'select', source: 'subjects', valueKey: 'subjectId', labelKey: 'subjectName', dependsOn: 'departmentId', filterKey: 'departmentId', required: true },
       { name: 'academicYear', label: 'Academic year (YYYY-YYYY)', placeholder: '2026-2027', pattern: '\\d{4}-\\d{4}', required: true },
       { name: 'section', label: 'Section', required: true }, { name: 'assignedDate', label: 'Assigned date', type: 'date', required: true },
     ],

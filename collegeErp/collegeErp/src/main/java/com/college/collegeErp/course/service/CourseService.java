@@ -83,6 +83,18 @@ public class CourseService {
 
         Department department = getValidDepartment(request.departmentId());
 
+        if (request.totalSemesters() < course.getTotalSemesters()) {
+            boolean hasHigherSemester = semesterRepository.findAll().stream()
+                    .anyMatch(semester -> !Boolean.TRUE.equals(semester.getIsDeleted())
+                            && semester.getCourse().getCourseId().equals(courseId)
+                            && semester.getSemesterNumber() > request.totalSemesters());
+            if (hasHigherSemester) {
+                throw new IllegalArgumentException(
+                        "Total semesters cannot be reduced while higher-numbered semesters exist. Deactivate or remove those semesters first.");
+            }
+        }
+
+        int previousTotalSemesters = course.getTotalSemesters();
         course.setCourseName(request.courseName().trim());
         course.setCourseCode(code);
         course.setDescription(request.description());
@@ -95,6 +107,18 @@ public class CourseService {
         course.setUpdatedAt(LocalDateTime.now());
 
         Course updatedCourse = courseRepository.saveAndFlush(course);
+        if (request.totalSemesters() > previousTotalSemesters) {
+            for (int number = previousTotalSemesters + 1; number <= request.totalSemesters(); number++) {
+                semesterRepository.save(Semester.builder()
+                        .semesterNumber(number)
+                        .semesterName("Semester " + number)
+                        .description("Auto-created academic semester for " + updatedCourse.getCourseName())
+                        .course(updatedCourse)
+                        .isActive(true)
+                        .isDeleted(false)
+                        .build());
+            }
+        }
 
         return mapToResponse(updatedCourse);
     }

@@ -32,6 +32,8 @@ public interface EnrollmentRepository
 
     List<Enrollment> findAllByIsDeletedFalse();
 
+    long countBySemesterSemesterIdAndStatusAndIsDeletedFalse(Long semesterId, EnrollmentStatus status);
+
     List<Enrollment> findAllByStudentStudentIdAndIsDeletedFalseOrderByEnrollmentDateDesc(
             Long studentId
     );

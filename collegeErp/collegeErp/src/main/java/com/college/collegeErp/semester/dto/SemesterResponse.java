@@ -20,6 +20,8 @@ public record SemesterResponse(
 
         String courseCode,
 
+        Long enrolledStudentCount,
+
         LocalDateTime createdAt,
 
         LocalDateTime updatedAt

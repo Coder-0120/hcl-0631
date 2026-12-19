@@ -88,7 +88,7 @@ export default function AttendancePage() {
       <section className="panel p-3 mb-3">
         <div className="row g-3 align-items-end">
           <div className="col-lg-7"><label className="form-label">Assigned class / subject</label><select className="form-select" value={assignmentId} onChange={(e) => setAssignmentId(e.target.value)} disabled={loading || !assignments.length}><option value="">Select a class</option>{assignments.map((a) => <option key={a.assignmentId} value={a.assignmentId}>{a.subjectName} · {a.courseName} · Sem {a.semesterNumber} · Section {a.section} · {a.academicYear}{admin ? ` · ${a.facultyName}` : ''}</option>)}</select></div>
-          <div className="col-lg-3"><label className="form-label">Attendance date</label><input type="date" className="form-control" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+          <div className="col-lg-3"><label className="form-label">Attendance date</label><input type="date" max={format(new Date(), 'yyyy-MM-dd')} className="form-control" value={date} onChange={(e) => setDate(e.target.value)} /></div>
           <div className="col-lg-2"><button className="button button-secondary w-100" onClick={loadRoster} disabled={!assignmentId || loading}><RefreshCw size={15} /> Refresh</button></div>
         </div>
       </section>

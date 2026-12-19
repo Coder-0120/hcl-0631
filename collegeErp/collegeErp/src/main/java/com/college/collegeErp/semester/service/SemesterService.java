@@ -5,6 +5,8 @@ import com.college.collegeErp.course.service.CourseService;
 import com.college.collegeErp.semester.dto.*;
 import com.college.collegeErp.semester.entity.Semester;
 import com.college.collegeErp.semester.repository.SemesterRepository;
+import com.college.collegeErp.enrollment.repository.EnrollmentRepository;
+import com.college.collegeErp.enrollment.enums.EnrollmentStatus;
 
 import lombok.RequiredArgsConstructor;
 
@@ -22,6 +24,7 @@ public class SemesterService {
 
     private final SemesterRepository semesterRepository;
     private final CourseService courseService;
+    private final EnrollmentRepository enrollmentRepository;
 
     // CREATE
     public SemesterResponse createSemester(SemesterRequest request) {
@@ -221,6 +224,7 @@ public class SemesterService {
                 course.getCourseId(),
                 course.getCourseName(),
                 course.getCourseCode(),
+                enrollmentRepository.countBySemesterSemesterIdAndStatusAndIsDeletedFalse(semester.getSemesterId(), EnrollmentStatus.ACTIVE),
                 semester.getCreatedAt(),
                 semester.getUpdatedAt()
         );

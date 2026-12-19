@@ -52,6 +52,10 @@ public class AttendanceService {
     public AttendanceResponse markAttendance(
             AttendanceRequest request,
             Authentication authentication) {
+        if (request.getAttendanceDate() == null || request.getAttendanceDate().isAfter(LocalDate.now())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Attendance can only be marked for today or an earlier date");
+        }
         Student student = studentRepository
                 .findByStudentIdAndIsDeletedFalse(request.getStudentId())
                 .orElseThrow(() -> new ResponseStatusException(
@@ -149,6 +153,10 @@ public class AttendanceService {
 
     @Transactional
     public List<AttendanceResponse> markBulkAttendance(BulkAttendanceRequest request, Authentication authentication) {
+        if (request.attendanceDate() == null || request.attendanceDate().isAfter(LocalDate.now())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Attendance can only be marked for today or an earlier date");
+        }
         FacultySubjectAssignment assignment = assignmentRepository
                 .findByAssignmentIdAndIsDeletedFalseAndIsActiveTrue(request.assignmentId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Assignment not found"));

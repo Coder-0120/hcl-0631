@@ -49,6 +49,7 @@ export default function ResourcePage({ config, canManage = true }) {
   const [modal, setModal] = useState(null);
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [working, setWorking] = useState(false);
+  const [formValues, setFormValues] = useState({});
   const [restoreId, setRestoreId] = useState('');
   const [historyRecords, setHistoryRecords] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -218,7 +219,7 @@ export default function ResourcePage({ config, canManage = true }) {
       <PageTitle eyebrow="Institutional records" title={config.title} description={config.description}
         actions={canManage && <div className="heading-button-group">
           {config.apiKey !== 'notices' && <button className="button button-outline" onClick={() => setModal({ mode: 'restore-id' })}><RotateCcw size={15} /> Restore by ID</button>}
-          {!config.hideCreate && <button className="button button-primary" onClick={() => { setSelectedRecord(null); setModal({ mode: 'create' }); }}><Plus size={17} /> {config.createLabel || `Add ${config.title.toLowerCase().replace(/s$/, '')}`}</button>}
+          {!config.hideCreate && <button className="button button-primary" onClick={() => { setSelectedRecord(null); setFormValues({}); setModal({ mode: 'create' }); }}><Plus size={17} /> {config.createLabel || `Add ${config.title.toLowerCase().replace(/s$/, '')}`}</button>}
         </div>} />
 
       <section className="panel data-panel">
@@ -274,7 +275,7 @@ export default function ResourcePage({ config, canManage = true }) {
 
       {modal && (modal.mode === 'create' || modal.mode === 'edit' || modal.mode === 'promote') && <Modal title={modal.mode === 'promote' ? `Promote ${labelFor(selectedRecord)}` : modal.mode === 'edit' ? `Edit ${config.title.toLowerCase().replace(/s$/, '')}` : config.createLabel || `Add ${config.title.toLowerCase().replace(/s$/, '')}`} onClose={() => setModal(null)} wide>
         <form className="form-grid" onSubmit={submitForm}>
-          {displayFields.map((field) => <FormInput key={field.name} field={field} current={selectedRecord?.[field.name]} context={selectedRecord} />)}
+          {displayFields.map((field) => <FormInput key={field.name} field={field} current={selectedRecord?.[field.name]} context={{ ...(selectedRecord || {}), ...formValues }} onValueChange={(name, value) => setFormValues((old) => ({ ...old, [name]: value, ...(name === 'courseId' ? { semesterId: '' } : {}), ...(name === 'departmentId' ? { facultyId: '', subjectId: '' } : {}) }))} />)}
           <div className="form-actions"><button className="button button-outline" type="button" onClick={() => setModal(null)}>Cancel</button><button className="button button-primary" type="submit" disabled={working}>{working ? 'Saving…' : modal.mode === 'edit' ? 'Save changes' : modal.mode === 'promote' ? 'Promote student' : 'Create record'}</button></div>
         </form>
       </Modal>}
@@ -290,7 +291,7 @@ export default function ResourcePage({ config, canManage = true }) {
   );
 }
 
-function FormInput({ field, current, context }) {
+function FormInput({ field, current, context, onValueChange }) {
   const [options, setOptions] = useState([]);
   const [loadError, setLoadError] = useState('');
   useEffect(() => {
@@ -303,20 +304,25 @@ function FormInput({ field, current, context }) {
       if (!active) return;
       let items = listItems(data);
       if (field.source === 'students') items = items.filter((item) => item.status === 'ACTIVE');
+      if (field.dependsOn && context?.[field.dependsOn]) {
+        items = items.filter((item) => String(item[field.filterKey]) === String(context[field.dependsOn]));
+      } else if (field.dependsOn) {
+        items = [];
+      }
       if (field.higherThanCurrent && context) {
         items = items.filter((item) => item.courseId === context.courseId && item.semesterNumber > context.semesterNumber);
       }
       setOptions(items);
     }).catch((error) => { if (active) setLoadError(getErrorMessage(error)); });
     return () => { active = false; };
-  }, [context, field.higherThanCurrent, field.source]);
+  }, [context?.[field.dependsOn], context?.courseId, context?.semesterNumber, field.dependsOn, field.filterKey, field.higherThanCurrent, field.source]);
 
   const value = current ?? field.defaultValue ?? '';
   const common = { id: field.name, name: field.name, required: field.required, defaultValue: value, min: field.min, max: field.max, maxLength: field.maxLength, pattern: field.pattern, placeholder: field.placeholder, className: 'form-control' };
   return <label className={`form-field ${field.type === 'textarea' ? 'field-span' : ''}`} htmlFor={field.name}>
     <span>{field.label}{field.required && <i aria-hidden="true"> *</i>}</span>
     {field.type === 'select'
-      ? <select {...common} className="form-select"><option value="">Select…</option>{(field.options || options).map((option, index) => {
+      ? <select {...common} value={context?.[field.name] ?? value} onChange={(event) => onValueChange?.(field.name, event.target.value)} className="form-select"><option value="">Select…</option>{(field.options || options).map((option, index) => {
         const optionValue = typeof option === 'string' ? option : option[field.valueKey];
         const text = typeof option === 'string' ? option.replaceAll('_', ' ') : (labelFor(option) || option[field.labelKey]);
         const optionLabel = field.valueKey === 'semesterId' ? getFieldValue(option, 'semesterLabel') : text;

@@ -16,7 +16,6 @@ const navigation = {
     { section: 'PEOPLE & OPERATIONS' },
     { label: 'Students', to: '/app/students', icon: UsersRound },
     { label: 'Faculty', to: '/app/faculty', icon: GraduationCap },
-    { label: 'Enrollments', to: '/app/enrollments', icon: CalendarCheck },
     { label: 'Assignments', to: '/app/assignments', icon: BookOpen },
     { label: 'Attendance', to: '/app/attendance', icon: CalendarCheck },
     { label: 'Examinations', to: '/app/exams', icon: ClipboardList },
@@ -44,7 +43,7 @@ const navigation = {
 const titles = {
   '/app': 'Dashboard', '/app/students': 'Students', '/app/faculty': 'Faculty',
   '/app/departments': 'Departments', '/app/courses': 'Courses', '/app/semesters': 'Semesters',
-  '/app/subjects': 'Subjects', '/app/enrollments': 'Enrollments', '/app/assignments': 'Faculty assignments',
+  '/app/subjects': 'Subjects', '/app/assignments': 'Faculty assignments',
   '/app/attendance': 'Attendance', '/app/exams': 'Examinations', '/app/notices': 'Notices',
   '/app/results': 'Results',
 };

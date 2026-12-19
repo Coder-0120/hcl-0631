@@ -86,19 +86,26 @@ public class StudentService {
         final Student admittedStudent = student;
 
         // Admission workflow: automatically place the student in semester 1 when it exists.
-        semesterRepository.findAll().stream()
+        var selectedSemester = semesterRepository.findAll().stream()
                 .filter(sem -> !Boolean.TRUE.equals(sem.getIsDeleted())
                         && Boolean.TRUE.equals(sem.getIsActive())
                         && sem.getCourse().getCourseId().equals(course.getCourseId())
-                        && sem.getSemesterNumber() == 1)
-                .findFirst().ifPresent(firstSemester -> {
-                    int startYear = request.admissionDate().getYear();
-                    String academicYear = startYear + "-" + (startYear + 1);
-                    enrollmentRepository.save(Enrollment.builder()
-                            .student(admittedStudent).semester(firstSemester).academicYear(academicYear)
-                            .enrollmentDate(request.admissionDate()).status(EnrollmentStatus.ACTIVE)
-                            .isDeleted(false).build());
-                });
+                        && (request.semesterId() != null
+                            ? sem.getSemesterId().equals(request.semesterId())
+                            : sem.getSemesterNumber() == 1))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        request.semesterId() == null
+                                ? "Semester 1 is not configured for this course"
+                                : "Selected semester does not belong to the selected course"));
+
+        int startYear = request.admissionDate().getYear();
+        String academicYear = startYear + "-" + (startYear + 1);
+        enrollmentRepository.save(Enrollment.builder()
+                .student(admittedStudent).semester(selectedSemester).academicYear(academicYear)
+                .enrollmentDate(request.admissionDate()).status(EnrollmentStatus.ACTIVE)
+                .isDeleted(false).build());
 
         return new StudentCreateResponse(
                 mapToResponse(student),

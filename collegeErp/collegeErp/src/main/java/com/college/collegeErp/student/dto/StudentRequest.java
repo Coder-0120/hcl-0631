@@ -46,5 +46,7 @@ public record StudentRequest(
         @NotNull
         Long courseId,
 
+        Long semesterId,
+
         @Size(max = 20) String section
 ) {}

@@ -75,6 +75,9 @@ public class SubjectController {
             Boolean active,
 
             @RequestParam(required = false)
+            Long departmentId,
+
+            @RequestParam(required = false)
             Long courseId,
 
             @RequestParam(required = false)
@@ -95,6 +98,7 @@ public class SubjectController {
                 subjectService.getSubjects(
                         keyword,
                         active,
+                        departmentId,
                         courseId,
                         semesterId,
                         subjectType,

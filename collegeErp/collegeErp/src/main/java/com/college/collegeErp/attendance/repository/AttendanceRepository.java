@@ -13,6 +13,9 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
 
     Optional<Attendance> findByAttendanceId(Long attendanceId);
 
+    Optional<Attendance> findByStudentStudentIdAndAssignmentAssignmentIdAndAttendanceDate(
+            Long studentId, Long assignmentId, LocalDate attendanceDate);
+
     List<Attendance> findAllByOrderByAttendanceDateDesc();
 
     List<Attendance> findByStudentStudentIdOrderByAttendanceDateDesc(Long studentId);

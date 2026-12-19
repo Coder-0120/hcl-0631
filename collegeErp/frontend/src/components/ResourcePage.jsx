@@ -95,6 +95,9 @@ export default function ResourcePage({ config, canManage = true }) {
 
   useEffect(() => { load(); }, [load]);
 
+  // Resource pages can be reused by the router; clear filters/search when the tab changes.
+  useEffect(() => { setSearch(''); setFilters({}); setPage(0); }, [config.apiKey]);
+
   const filtered = useMemo(() => {
     if (pagedResource.has(config.apiKey)) return records;
     let rows = records;
@@ -225,7 +228,7 @@ export default function ResourcePage({ config, canManage = true }) {
       <section className="panel data-panel">
         <div className="table-toolbar">
           <label className="search-field"><Search size={16} /><input value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} placeholder={`Search ${config.title.toLowerCase()}…`} aria-label={`Search ${config.title}`} /></label>
-          {config.filters?.map((item) => <FilterInput key={item.name} filter={item} value={filters[item.name] || ''} onChange={(value) => { setFilters((current) => ({ ...current, [item.name]: value })); setPage(0); }} />)}
+          {config.filters?.map((item) => <FilterInput key={item.name} filter={item} filterValues={filters} value={filters[item.name] || ''} onChange={(value) => { setFilters((current) => ({ ...current, [item.name]: value, ...(item.name === 'departmentId' ? { courseId: '', semesterId: '', facultyId: '', subjectId: '' } : {}), ...(item.name === 'courseId' ? { semesterId: '', subjectId: '' } : {}), ...(item.name === 'semesterId' ? { subjectId: '' } : {}) })); setPage(0); }} />)}
           <span className="record-count">{pageData?.totalElements ?? filtered.length} records</span>
         </div>
         {loading ? <LoadingState label={`Loading ${config.title.toLowerCase()}…`} />
@@ -337,16 +340,16 @@ function FormInput({ field, current, context, onValueChange }) {
   </label>;
 }
 
-function FilterInput({ filter, value, onChange }) {
+function FilterInput({ filter, value, onChange, filterValues = {} }) {
   const [options, setOptions] = useState([]);
   useEffect(() => {
     if (!filter.source) return;
     let active = true;
     api[filter.source].list(filter.source === 'students' ? undefined : { page: 0, size: 100 })
-      .then((data) => { if (active) setOptions(listItems(data)); })
+      .then((data) => { if (active) { let rows = listItems(data); if (filter.dependsOn) rows = filterValues[filter.dependsOn] ? rows.filter((row) => String(row[filter.filterKey]) === String(filterValues[filter.dependsOn])) : []; setOptions(rows); } })
       .catch((error) => { if (active) toast.error(getErrorMessage(error)); });
     return () => { active = false; };
-  }, [filter.source]);
+  }, [filter.source, filter.dependsOn, filter.filterKey, filterValues[filter.dependsOn]]);
 
   const items = filter.options || options.map((option) => ({
     value: option[filter.valueKey],

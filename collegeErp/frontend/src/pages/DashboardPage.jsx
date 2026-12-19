@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ArrowUpRight, BookOpen, CalendarDays, ClipboardCheck, GraduationCap, Landmark, UsersRound, Mail, Phone, Briefcase, BookOpenCheck, Building2, UserRound } from 'lucide-react';
 import { useReducedMotion } from 'framer-motion';
 import { format } from 'date-fns';
@@ -32,11 +32,24 @@ export default function DashboardPage() {
 function AdminDashboard() {
   const { theme } = useTheme();
   const [summary, setSummary] = useState(null);
+  const [departmentStudents, setDepartmentStudents] = useState([]);
+  const [departmentFaculty, setDepartmentFaculty] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   async function load() {
     setLoading(true); setError('');
-    try { setSummary(await api.dashboard()); }
+    try {
+      const [summaryData, studentData, facultyData, courseData] = await Promise.all([api.dashboard(), api.students.list({ page: 0, size: 500 }), api.faculty.list({ page: 0, size: 500 }), api.courses.list({ page: 0, size: 100 })]);
+      setSummary(summaryData);
+      const courses = listItems(courseData);
+      const courseDepartment = new Map(courses.map((c) => [String(c.courseId), c.departmentName || 'Unassigned']));
+      const studentsByDepartment = new Map();
+      listItems(studentData).filter((st) => st.status === 'ACTIVE').forEach((st) => { const name = courseDepartment.get(String(st.courseId)) || 'Unassigned'; studentsByDepartment.set(name, (studentsByDepartment.get(name) || 0) + 1); });
+      const facultyByDepartment = new Map();
+      listItems(facultyData).filter((f) => f.status === 'ACTIVE').forEach((f) => { const name = f.departmentName || 'Unassigned'; facultyByDepartment.set(name, (facultyByDepartment.get(name) || 0) + 1); });
+      setDepartmentStudents([...studentsByDepartment].map(([department, total]) => ({ department, total })));
+      setDepartmentFaculty([...facultyByDepartment].map(([department, total]) => ({ department, total })));
+    }
     catch (requestError) { setError(getErrorMessage(requestError)); }
     finally { setLoading(false); }
   }
@@ -66,6 +79,14 @@ function AdminDashboard() {
         </article>)}</div>}
 
     {error ? null : loading ? <div className="dashboard-chart-grid"><div className="panel chart-panel"><LoadingState /></div><div className="panel chart-panel"><LoadingState /></div></div> : <div className="dashboard-chart-grid">
+      <section className="panel chart-panel">
+        <div className="panel-heading"><div><h2>Student enrollment by department</h2><p>Active student records grouped through their course department</p></div></div>
+        {departmentStudents.length ? <div className="chart-wrap"><ResponsiveContainer width="100%" height={260}><BarChart data={departmentStudents} margin={{ top: 8, right: 18, left: 6, bottom: 0 }}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke={theme === 'academic-dark' ? '#30445a' : '#e5e9ec'}/><XAxis dataKey="department" tick={{ fill: theme === 'academic-dark' ? '#a9b8c8' : '#66788a', fontSize: 10 }} axisLine={false} tickLine={false}/><YAxis allowDecimals={false} tick={{ fill: theme === 'academic-dark' ? '#a9b8c8' : '#66788a', fontSize: 11 }} axisLine={false} tickLine={false}/><Tooltip contentStyle={tooltipStyle(theme)}/><Bar dataKey="total" name="Students" fill="#486581" radius={[4,4,0,0]}/></BarChart></ResponsiveContainer></div> : <EmptyState title="No student records" text="Add students to see department enrollment."/>}
+      </section>
+      <section className="panel chart-panel">
+        <div className="panel-heading"><div><h2>Faculty distribution by department</h2><p>Faculty headcount across academic departments</p></div></div>
+        {departmentFaculty.length ? <div className="chart-wrap"><ResponsiveContainer width="100%" height={260}><BarChart data={departmentFaculty} layout="vertical" margin={{ top: 8, right: 18, left: 16, bottom: 0 }}><CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={theme === 'academic-dark' ? '#30445a' : '#e5e9ec'}/><XAxis type="number" allowDecimals={false} tick={{ fill: theme === 'academic-dark' ? '#a9b8c8' : '#66788a', fontSize: 11 }} axisLine={false} tickLine={false}/><YAxis type="category" dataKey="department" width={125} tick={{ fill: theme === 'academic-dark' ? '#a9b8c8' : '#66788a', fontSize: 10 }} axisLine={false} tickLine={false}/><Tooltip contentStyle={tooltipStyle(theme)}/><Bar dataKey="total" name="Faculty" fill="#c5a46d" radius={[0,4,4,0]}/></BarChart></ResponsiveContainer></div> : <EmptyState title="No faculty records" text="Add faculty to see department distribution."/>}
+      </section>
       <section className="panel chart-panel">
         <div className="panel-heading"><div><h2>Attendance distribution</h2><p>Recorded attendance by status · all time</p></div><span className="chart-caption">Current aggregate</span></div>
         {attendance.every((item) => item.value === 0) ? <EmptyState title="No attendance records" text="Distribution will appear after attendance is recorded." />
@@ -115,6 +136,7 @@ function FacultyDashboard() {
   const [assignments, setAssignments] = useState([]);
   const [exams, setExams] = useState([]);
   const [notices, setNotices] = useState([]);
+  const [myAttendance, setMyAttendance] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   async function load() {
@@ -126,6 +148,9 @@ function FacultyDashboard() {
       setProfile(profileData);
       setAssignments(listItems(assignmentData).filter((a) => a.isActive !== false));
       setExams(listItems(examData)); setNotices(listItems(noticeData));
+      const activeAssignments = listItems(assignmentData).filter((a) => a.isActive !== false);
+      const attendanceSets = await Promise.all(activeAssignments.map((a) => api.attendance.byAssignment(a.assignmentId).catch(() => [])));
+      setMyAttendance(attendanceSets.flatMap((rows) => listItems(rows)));
     } catch (requestError) { setError(getErrorMessage(requestError)); }
     finally { setLoading(false); }
   }
@@ -154,6 +179,14 @@ function FacultyDashboard() {
         <StatOverview title="Teaching classes" count={uniqueClasses} caption="Course, semester and section groups" icon={UsersRound}/>
         <StatOverview title="Examinations" count={exams.length} caption="Institution examination schedule" icon={CalendarDays}/>
         <StatOverview title="Notices" count={notices.length} caption="Published announcements" icon={Landmark}/>
+      </div>
+      <div className="dashboard-chart-grid">
+        <section className="panel chart-panel"><div className="panel-heading"><div><h2>My students' attendance</h2><p>Attendance records for your assigned classes only</p></div></div>
+          {myAttendance.length ? <div className="chart-wrap"><ResponsiveContainer width="100%" height={230}><PieChart><Pie data={['PRESENT','ABSENT','LATE','LEAVE'].map((status, i) => ({ name: status[0] + status.slice(1).toLowerCase(), value: myAttendance.filter((a) => a.status === status).length, color: ['#769789','#a96e72','#c5a46d','#7895b5'][i] })).filter((x) => x.value)} dataKey="value" nameKey="name" innerRadius={56} outerRadius={84} paddingAngle={3}>{['PRESENT','ABSENT','LATE','LEAVE'].map((status, i) => ({name: status, color: ['#769789','#a96e72','#c5a46d','#7895b5'][i]})).filter((x) => myAttendance.some((a) => a.status === x.name)).map((x) => <Cell key={x.name} fill={x.color}/>)}</Pie><Tooltip/><Legend/></PieChart></ResponsiveContainer></div> : <EmptyState title="No attendance recorded" text="Attendance distribution will appear after you mark attendance."/>}
+        </section>
+        <section className="panel chart-panel"><div className="panel-heading"><div><h2>Weekly attendance trend</h2><p>Attendance rate by weekday across your classes</p></div></div>
+          {myAttendance.length ? <div className="chart-wrap"><ResponsiveContainer width="100%" height={230}><LineChart data={['Mon','Tue','Wed','Thu','Fri','Sat'].map((day, i) => { const rows = myAttendance.filter((a) => { const d = new Date(`${a.attendanceDate}T00:00:00`).getDay(); return (d === 0 ? 6 : d - 1) === i; }); const presentRows = rows.filter((a) => a.status === 'PRESENT' || a.status === 'LATE').length; return { day, rate: rows.length ? Math.round(presentRows / rows.length * 100) : 0 }; })}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="day"/><YAxis domain={[0,100]} tickFormatter={(v) => `${v}%`}/><Tooltip formatter={(v) => `${v}%`}/><Line type="monotone" dataKey="rate" name="Attendance" stroke="#769789" strokeWidth={3} dot/></LineChart></ResponsiveContainer></div> : <EmptyState title="No weekly data" text="A weekly trend will appear after attendance is recorded."/>}
+        </section>
       </div>
       <div className="portal-grid">
         <section className="panel portal-panel"><div className="panel-heading"><div><h2>My assigned classes</h2><p>Only classes assigned to your faculty account</p></div><span className="subtle-count">{assignments.length}</span></div>
@@ -212,6 +245,9 @@ function StudentDashboard() {
         <StatOverview title="Published results" count={results.length} caption="Results released for you" icon={BookOpen}/>
         <StatOverview title="Available exams" count={exams.length} caption="Institution examination list" icon={Landmark}/>
       </div>
+      <div className="dashboard-chart-grid mb-3"><section className="panel chart-panel"><div className="panel-heading"><div><h2>My attendance distribution</h2><p>Present, absent, late and leave records</p></div></div>
+        {attendance.length ? <div className="chart-wrap"><ResponsiveContainer width="100%" height={230}><PieChart><Pie data={['PRESENT','ABSENT','LATE','LEAVE'].map((status, i) => ({ name: status[0] + status.slice(1).toLowerCase(), value: attendance.filter((a) => a.status === status).length, color: ['#769789','#a96e72','#c5a46d','#7895b5'][i] })).filter((x) => x.value)} dataKey="value" nameKey="name" innerRadius={56} outerRadius={84} paddingAngle={3}>{['PRESENT','ABSENT','LATE','LEAVE'].map((status, i) => ({name: status, color: ['#769789','#a96e72','#c5a46d','#7895b5'][i]})).filter((x) => attendance.some((a) => a.status === x.name)).map((x) => <Cell key={x.name} fill={x.color}/>)}</Pie><Tooltip/><Legend/></PieChart></ResponsiveContainer></div> : <EmptyState title="No attendance yet" text="Your attendance chart will appear after records are added."/>}
+      </section></div>
       <div className="portal-grid">
         <section className="panel portal-panel"><div className="panel-heading"><div><h2>Recent results</h2><p>Your published examination performance</p></div></div>
           {results.length ? <div className="compact-list">{results.slice(0,5).map((item) => <div className="compact-row" key={item.resultId}><div><strong>{item.examName}</strong><p>{item.obtainedMarks ?? '—'} / {item.maxMarks ?? '—'} marks · {item.grade ?? 'Grade pending'}</p></div><StatusBadge value={item.passed ? 'PASSED' : 'NOT_PASSED'}/></div>)}</div> : <EmptyState title="No results released" text="Your results will appear here after they are published."/>}

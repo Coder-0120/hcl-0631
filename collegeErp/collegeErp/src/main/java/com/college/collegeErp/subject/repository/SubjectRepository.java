@@ -37,6 +37,8 @@ public interface SubjectRepository extends JpaRepository<Subject, Long> {
 
             AND (:active IS NULL OR s.isActive = :active)
 
+            AND (:departmentId IS NULL OR s.course.department.departmentId = :departmentId)
+
             AND (:courseId IS NULL OR s.course.courseId = :courseId)
 
             AND (:semesterId IS NULL OR s.semester.semesterId = :semesterId)
@@ -46,6 +48,7 @@ public interface SubjectRepository extends JpaRepository<Subject, Long> {
     Page<Subject> searchSubjects(
             @Param("keyword") String keyword,
             @Param("active") Boolean active,
+            @Param("departmentId") Long departmentId,
             @Param("courseId") Long courseId,
             @Param("semesterId") Long semesterId,
             @Param("subjectType") SubjectType subjectType,

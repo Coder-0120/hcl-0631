@@ -162,17 +162,23 @@ public class AttendanceService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Assignment not found"));
         validateFacultyAccess(assignment, authentication);
         java.util.Set<Long> seen = new java.util.HashSet<>();
-        for (BulkAttendanceRequest.StudentAttendance row : request.records()) {
-            if (!seen.add(row.studentId())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Duplicate student in attendance request");
-            if (attendanceRepository.existsByStudentStudentIdAndAssignmentAssignmentIdAndAttendanceDate(row.studentId(), request.assignmentId(), request.attendanceDate()))
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Attendance already exists for student ID " + row.studentId() + " on this date");
-        }
         List<AttendanceResponse> saved = new java.util.ArrayList<>();
         for (BulkAttendanceRequest.StudentAttendance row : request.records()) {
-            AttendanceRequest single = new AttendanceRequest();
-            single.setStudentId(row.studentId()); single.setAssignmentId(request.assignmentId());
-            single.setAttendanceDate(request.attendanceDate()); single.setStatus(row.status()); single.setRemarks(row.remarks());
-            saved.add(markAttendance(single, authentication));
+            if (!seen.add(row.studentId())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Duplicate student in attendance request");
+            var existing = attendanceRepository.findByStudentStudentIdAndAssignmentAssignmentIdAndAttendanceDate(
+                    row.studentId(), request.assignmentId(), request.attendanceDate());
+            if (existing.isPresent()) {
+                // Existing records are intentionally updated when an authorized user resubmits the roster.
+                Attendance attendance = existing.get();
+                attendance.setStatus(row.status());
+                attendance.setRemarks(row.remarks());
+                saved.add(mapToResponse(attendanceRepository.save(attendance)));
+            } else {
+                AttendanceRequest single = new AttendanceRequest();
+                single.setStudentId(row.studentId()); single.setAssignmentId(request.assignmentId());
+                single.setAttendanceDate(request.attendanceDate()); single.setStatus(row.status()); single.setRemarks(row.remarks());
+                saved.add(markAttendance(single, authentication));
+            }
         }
         return saved;
     }

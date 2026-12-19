@@ -118,6 +118,7 @@ public class SubjectService {
     public Page<SubjectResponse> getSubjects(
             String keyword,
             Boolean active,
+            Long departmentId,
             Long courseId,
             Long semesterId,
             SubjectType subjectType,
@@ -132,6 +133,7 @@ public class SubjectService {
         return subjectRepository.searchSubjects(
                 searchKeyword,
                 active,
+                departmentId,
                 courseId,
                 semesterId,
                 subjectType,

@@ -133,16 +133,6 @@ function AdminDashboard() {
         <div className="panel-heading"><div><h2>Average examination performance by department</h2><p>Average percentage from recorded examination results</p></div></div>
         {departmentPerformance.length ? <div className="chart-wrap"><ResponsiveContainer width="100%" height={260}><BarChart data={departmentPerformance} margin={{top:8,right:18,left:4,bottom:0}}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke={theme === 'academic-dark' ? '#30445a' : '#e5e9ec'}/><XAxis dataKey="department" tick={{fill:theme === 'academic-dark'?'#a9b8c8':'#66788a',fontSize:10}}/><YAxis domain={[0,100]} tickFormatter={v=>`${v}%`}/><Tooltip contentStyle={tooltipStyle(theme)} formatter={v=>`${v}%`}/><Bar dataKey="average" name="Average performance" fill="#8B5CF6" radius={[6,6,0,0]}/></BarChart></ResponsiveContainer></div> : <EmptyState title="No examination performance yet" text="Department comparison will appear after faculty submits marks and Admin approves them."/>}
       </section>
-      <section className="panel chart-panel student-faculty-chart">
-        <div className="panel-heading"><div><h2>Student & faculty comparison</h2><p>Current people records</p></div></div>
-        {summary?.totalStudents === 0 && summary?.totalFaculty === 0 ? <EmptyState title="No people records yet" text="Student and faculty totals will appear here." />
-          : <div className="chart-wrap"><ResponsiveContainer width="100%" height={210}><BarChart data={[{ name: 'Institution', Students: summary?.totalStudents || 0, Faculty: summary?.totalFaculty || 0 }]} margin={{ top: 8, right: 16, left: -15, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={theme === 'academic-dark' ? '#30445a' : '#e5e9ec'} />
-            <XAxis dataKey="name" tick={{ fill: theme === 'academic-dark' ? '#a9b8c8' : '#66788a' }} axisLine={false} tickLine={false} />
-            <YAxis allowDecimals={false} tick={{ fill: theme === 'academic-dark' ? '#a9b8c8' : '#66788a', fontSize: 11 }} axisLine={false} tickLine={false} />
-            <Tooltip contentStyle={tooltipStyle(theme)} /><Legend /><Bar dataKey="Students" fill="#3977D5" radius={[5, 5, 0, 0]} /><Bar dataKey="Faculty" fill="#16A085" radius={[5, 5, 0, 0]} />
-          </BarChart></ResponsiveContainer></div>}
-      </section>
     </div>}
   </div>;
 }
@@ -238,6 +228,32 @@ function StudentDashboard() {
   useEffect(() => { load(); }, []);
   const present = attendance.filter((a) => a.status === 'PRESENT' || a.status === 'LATE').length;
   const attendanceRate = attendance.length ? Math.round((present / attendance.length) * 100) : 0;
+  const subjectAttendance = useMemo(() => {
+    const subjects = new Map();
+    attendance.forEach((record) => {
+      const name = record.subjectName || 'Subject';
+      const totals = subjects.get(name) || { subject: name, attended: 0, total: 0 };
+      totals.total += 1;
+      if (record.status === 'PRESENT' || record.status === 'LATE') totals.attended += 1;
+      subjects.set(name, totals);
+    });
+    return [...subjects.values()]
+      .map((item) => ({ ...item, rate: Math.round(item.attended / item.total * 100) }))
+      .sort((a, b) => a.subject.localeCompare(b.subject));
+  }, [attendance]);
+  const examPerformance = useMemo(() => {
+    const exams = new Map();
+    const subjects = new Set();
+    [...results].reverse().forEach((result) => {
+      const examKey = result.sessionId != null ? `session-${result.sessionId}` : `exam-${result.examName}`;
+      const exam = exams.get(examKey) || { exam: result.sessionName || result.examName };
+      const subject = result.subjectName || result.examName;
+      subjects.add(subject);
+      exam[subject] = Number(result.percentage || 0);
+      exams.set(examKey, exam);
+    });
+    return { data: [...exams.values()], subjects: [...subjects] };
+  }, [results]);
   const fullName = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ') || 'Student';
   return <div className="page-content">
     <PageTitle eyebrow="Student workspace" title={`Welcome, ${profile?.firstName || 'Student'}`} description="Your personal academic profile, attendance, results and campus updates." />
@@ -262,10 +278,14 @@ function StudentDashboard() {
         <StatOverview title="Available exams" count={exams.length} caption="Institution examination list" icon={Landmark}/>
       </div>
       <div className="dashboard-chart-grid mb-3"><section className="panel chart-panel"><div className="panel-heading"><div><h2>My attendance distribution</h2><p>Present, absent, late and leave records</p></div></div>
-        {attendance.length ? <div className="chart-wrap"><ResponsiveContainer width="100%" height={230}><PieChart><Pie data={['PRESENT','ABSENT','LATE','LEAVE'].map((status, i) => ({ name: status[0] + status.slice(1).toLowerCase(), value: attendance.filter((a) => a.status === status).length, color: ['#769789','#a96e72','#c5a46d','#7895b5'][i] })).filter((x) => x.value)} dataKey="value" nameKey="name" innerRadius={56} outerRadius={84} paddingAngle={3}>{['PRESENT','ABSENT','LATE','LEAVE'].map((status, i) => ({name: status, color: ['#769789','#a96e72','#c5a46d','#7895b5'][i]})).filter((x) => attendance.some((a) => a.status === x.name)).map((x) => <Cell key={x.name} fill={x.color}/>)}</Pie><Tooltip/><Legend/></PieChart></ResponsiveContainer></div> : <EmptyState title="No attendance yet" text="Your attendance chart will appear after records are added."/>}
-      </section></div>
+        {attendance.length ? <div className="chart-wrap"><ResponsiveContainer width="100%" height={230}><PieChart><Pie data={['PRESENT','ABSENT','LATE','LEAVE'].map((status, i) => ({ name: status[0] + status.slice(1).toLowerCase(), value: attendance.filter((a) => a.status === status).length, color: ['#16A085','#E05D7A','#E39B36','#3977D5'][i] })).filter((x) => x.value)} dataKey="value" nameKey="name" innerRadius={56} outerRadius={84} paddingAngle={3}>{['PRESENT','ABSENT','LATE','LEAVE'].map((status, i) => ({name: status, color: ['#16A085','#E05D7A','#E39B36','#3977D5'][i]})).filter((x) => attendance.some((a) => a.status === x.name)).map((x) => <Cell key={x.name} fill={x.color}/>)}</Pie><Tooltip/><Legend/></PieChart></ResponsiveContainer></div> : <EmptyState title="No attendance yet" text="Your attendance chart will appear after records are added."/>}
+      </section>
+        <section className="panel chart-panel"><div className="panel-heading"><div><h2>Attendance by subject</h2><p>Attended percentage for each subject</p></div></div>
+          {subjectAttendance.length ? <div className="chart-wrap"><ResponsiveContainer width="100%" height={230}><BarChart data={subjectAttendance} margin={{top:8,right:16,left:0,bottom:8}}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="subject" interval={0} tick={{fontSize:10}}/><YAxis domain={[0,100]} tickFormatter={(value)=>`${value}%`}/><Tooltip formatter={(value)=>[`${value}%`,'Attendance']}/><Bar dataKey="rate" name="Attendance" radius={[5,5,0,0]}>{subjectAttendance.map((item,index)=><Cell key={item.subject} fill={palette[index%palette.length]}/>)}</Bar></BarChart></ResponsiveContainer></div> : <EmptyState title="No subject attendance yet" text="Subject comparisons will appear after attendance is recorded."/>}
+        </section>
+      </div>
       <section className="panel chart-panel mb-3"><div className="panel-heading"><div><h2>Examination performance</h2><p>Your published subject-wise percentage</p></div></div>
-        {results.length ? <div className="chart-wrap"><ResponsiveContainer width="100%" height={250}><BarChart data={[...results].reverse().map(r=>({subject:r.subjectName||r.examName,percentage:Number(r.percentage||0)}))}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="subject" tick={{fontSize:10}}/><YAxis domain={[0,100]} tickFormatter={v=>`${v}%`}/><Tooltip formatter={v=>`${v}%`}/><Bar dataKey="percentage" name="Percentage" fill="#3977D5" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer></div> : <EmptyState title="No published performance yet" text="Your performance chart will appear after results are published."/>}
+        {examPerformance.data.length ? <div className="chart-wrap"><ResponsiveContainer width="100%" height={250}><LineChart data={examPerformance.data} margin={{top:8,right:18,left:4,bottom:8}}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="exam" interval={0} tick={{fontSize:10}}/><YAxis domain={[0,100]} tickFormatter={value=>`${value}%`}/><Tooltip formatter={value=>[`${Number(value).toFixed(2)}%`,'Percentage']}/><Legend/>{examPerformance.subjects.map((subject,index)=><Line key={subject} type="monotone" dataKey={subject} name={subject} stroke={palette[index%palette.length]} strokeWidth={3} dot={{r:4}} activeDot={{r:6}} connectNulls={false}/>)}</LineChart></ResponsiveContainer></div> : <EmptyState title="No published performance yet" text="Your performance chart will appear after results are published."/>}
       </section>
       <div className="portal-grid">
         <section className="panel portal-panel"><div className="panel-heading"><div><h2>Recent results</h2><p>Your published examination performance</p></div></div>

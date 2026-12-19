@@ -114,6 +114,7 @@ h1, h2 { font-family: "Playfair Display", Georgia, serif; font-weight: 600; lett
 :root[data-theme="academic-dark"] .form-control::placeholder,
 :root[data-theme="academic-dark"] input::placeholder,
 :root[data-theme="academic-dark"] textarea::placeholder { color: var(--muted) !important; opacity: .9; }
+:root[data-theme="academic-dark"] .text-muted { color: var(--muted) !important; }
 :root[data-theme="academic-dark"] .form-control:focus,
 :root[data-theme="academic-dark"] .form-select:focus,
 :root[data-theme="academic-dark"] select:focus,
@@ -577,7 +578,6 @@ h1, h2 { font-family: "Playfair Display", Georgia, serif; font-weight: 600; lett
 .stat-caption { color: var(--muted); font-size: 11px; }
 .dashboard-chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .chart-panel { min-height: 345px; padding: 20px; border-top: 3px solid color-mix(in srgb, var(--gold) 68%, var(--border)); }
-.student-faculty-chart { grid-column: 1 / -1; min-height: 285px; }
 .panel-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 11px; }
 .panel-heading h2 { margin: 0; color: var(--text); font-family: Inter, sans-serif; font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
 .panel-heading p { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
@@ -658,6 +658,8 @@ h1, h2 { font-family: "Playfair Display", Georgia, serif; font-weight: 600; lett
 .dot-present { background: #688b78; }.dot-absent { background: #b86b70; }.dot-late { background: #c5a46d; }.dot-leave { background: #486581; }
 .attendance-chart-panel { margin-top: 15px; padding: 18px; }
 .attendance-visualizations { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 20px; }
+.exam-session-details { display: flex; flex-wrap: wrap; gap: 5px 16px; color: var(--muted); line-height: 1.6; }
+.exam-session-details strong { color: var(--text); font-weight: 650; }
 .info-note { display: flex; align-items: flex-start; gap: 9px; margin: -6px 0 16px; padding: 11px 13px; border-left: 2px solid var(--gold); background: var(--surface-2); color: var(--muted); font-size: 9px; line-height: 1.6; }
 .info-note svg { flex: none; color: var(--slate); }
 .exam-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
@@ -884,7 +886,6 @@ h1, h2 { font-family: "Playfair Display", Georgia, serif; font-weight: 600; lett
   .stat-caption { font-size: 10px; }
   .stat-value { font-size: 27px; }
   .dashboard-chart-grid, .portal-grid, .exam-grid { grid-template-columns: 1fr; }
-  .student-faculty-chart { grid-column: auto; }
   .chart-panel { min-height: 300px; padding: 13px; }
   .table-toolbar { flex-wrap: wrap; padding: 11px 0; }
   .search-field { flex: 1 1 100%; }
@@ -918,5 +919,27 @@ h1, h2 { font-family: "Playfair Display", Georgia, serif; font-weight: 600; lett
   .profile-code { width: 100%; padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--border); text-align: left; }
 }
 @media (max-width: 440px) {
+  .profile-detail-grid { grid-template-columns: 1fr; }
+}
+
+
+/* Examination and result readability */
+.app-table { font-size: 13px; }
+.app-table th { font-size: 11px; font-weight: 750; letter-spacing: .045em; white-space: nowrap; }
+.app-table td { font-size: 13px; line-height: 1.55; vertical-align: middle; }
+.app-table .student-name-cell { min-width: 170px; color: var(--text); font-size: 13px; font-weight: 700; letter-spacing: .005em; }
+.profile-hero-copy h2 { font-size: 22px; line-height: 1.35; overflow-wrap: anywhere; }
+.profile-detail > div strong { font-size: 12px; line-height: 1.45; white-space: normal; overflow-wrap: anywhere; }
+.profile-detail > div span { font-size: 11px; }
+.exam-schedule-row { border-color: var(--border) !important; background: var(--surface-2); }
+.exam-schedule-row .form-label { margin-bottom: 5px; font-size: 11px; font-weight: 700; color: var(--text); }
+.exam-schedule-row > div > strong { color: var(--text); font-size: 13px; }
+.exam-card .exam-meta strong { font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+@media (max-width: 768px) {
+  .profile-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-table th, .app-table td { font-size: 12px; }
+  .exam-schedule-row { padding: 12px !important; }
+}
+@media (max-width: 480px) {
   .profile-detail-grid { grid-template-columns: 1fr; }
 }

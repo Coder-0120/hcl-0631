@@ -15,6 +15,7 @@ const AttendancePage = lazy(() => import('./pages/AttendancePage.jsx'));
 const EnrollmentPage = lazy(() => import('./pages/EnrollmentPage.jsx'));
 const ExamsPage = lazy(() => import('./pages/ExamsPage.jsx'));
 const ResultsPage = lazy(() => import('./pages/ResultsPage.jsx'));
+const AssistantPage = lazy(() => import('./pages/AssistantPage.jsx'));
 
 function ProtectedRoute({ roles, allowPasswordChange = false }) {
   const { user, ready } = useAuth();
@@ -41,6 +42,7 @@ function ApplicationRoutes() {
     <Route element={<ProtectedRoute allowPasswordChange />}><Route path="/change-password" element={<PasswordChangePage />} /></Route>
     <Route element={<ProtectedRoute />}><Route path="/app" element={<AppLayout />}>
       <Route index element={<DashboardPage />} />
+      <Route element={<RoleRoute roles={['ADMIN']} />}><Route path="assistant" element={<AssistantPage />} /></Route>
       <Route element={<RoleRoute roles={['ADMIN']} />}>
         <Route path="students" element={<ResourcePage config={resourceDefinitions.students} />} />
         <Route path="faculty" element={<ResourcePage config={resourceDefinitions.faculty} />} />

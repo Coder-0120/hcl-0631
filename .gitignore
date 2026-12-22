@@ -36,3 +36,5 @@ bin/
 
 # Java build files
 **/target/
+
+/collegeErp/.env

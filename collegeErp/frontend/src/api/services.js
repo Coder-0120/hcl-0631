@@ -10,6 +10,7 @@ const resource = (path) => ({
 });
 
 export const api = {
+  assistant: { chat: (message) => http.post('/assistant/chat', { message }).then((r) => r.data) },
   login: (credentials) => http.post('/auth/login', credentials).then((r) => r.data),
   profile: () => http.get('/users/me').then((r) => r.data),
   logout: () => http.post('/auth/logout'),

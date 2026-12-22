@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, BookOpen, Building2, CalendarCheck, CalendarDays, ChevronDown, ChevronRight, ClipboardList, GraduationCap, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, UsersRound, X } from 'lucide-react';
+import { Bell, BookOpen, Building2, CalendarCheck, CalendarDays, ChevronDown, ChevronRight, ClipboardList, GraduationCap, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, UsersRound, X, Bot } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext.jsx';
 import { Brand, ThemeToggle } from '../components/common.jsx';
@@ -8,6 +8,7 @@ import { Brand, ThemeToggle } from '../components/common.jsx';
 const navigation = {
   ADMIN: [
     { label: 'Dashboard', to: '/app', icon: LayoutDashboard },
+    { label: 'AI Assistant', to: '/app/assistant', icon: Bot },
     { section: 'ACADEMIC STRUCTURE' },
     { label: 'Departments', to: '/app/departments', icon: Building2 },
     { label: 'Courses', to: '/app/courses', icon: BookOpen },
@@ -41,7 +42,7 @@ const navigation = {
 };
 
 const titles = {
-  '/app': 'Dashboard', '/app/students': 'Students', '/app/faculty': 'Faculty',
+  '/app': 'Dashboard', '/app/assistant': 'AI Assistant', '/app/students': 'Students', '/app/faculty': 'Faculty',
   '/app/departments': 'Departments', '/app/courses': 'Courses', '/app/semesters': 'Semesters',
   '/app/subjects': 'Subjects', '/app/assignments': 'Faculty assignments',
   '/app/attendance': 'Attendance', '/app/exams': 'Examinations', '/app/notices': 'Notices',
